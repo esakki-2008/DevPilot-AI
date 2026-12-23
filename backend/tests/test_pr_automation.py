@@ -39,3 +39,11 @@ def test_publish_review_requires_action_key():
         json={"repository_url": "https://github.com/example/project", "pr_number": 1},
     )
     assert response.status_code == 401
+
+def test_github_webhook_rejects_unsigned_request():
+    response = client.post(
+        "/api/webhooks/github",
+        json={"action": "opened"},
+        headers={"X-GitHub-Event": "pull_request"},
+    )
+    assert response.status_code == 401
