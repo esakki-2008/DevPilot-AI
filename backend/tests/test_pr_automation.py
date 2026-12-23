@@ -47,3 +47,34 @@ def test_github_webhook_rejects_unsigned_request():
         headers={"X-GitHub-Event": "pull_request"},
     )
     assert response.status_code == 401
+
+from app.services.pr_apply import apply_unified_diff, parse_single_file_patch
+
+
+def test_apply_unified_diff_changes_exact_matching_lines():
+    original = "def greet():\\n    return 'hello'\\n"
+    patch = "diff --git a/app.py b/app.py\\n--- a/app.py\\n+++ b/app.py\\n@@ -1,2 +1,2 @@\\n def greet():\\n-    return 'hello'\\n+    return 'hello world'\\n"
+    path, updated = apply_unified_diff(original, patch)
+    assert path == "app.py"
+    assert updated == "def greet():\\n    return 'hello world'\\n"
+
+
+def test_apply_unified_diff_rejects_context_mismatch():
+    original = "line one\\nline two\\n"
+    patch = "diff --git a/app.py b/app.py\\n--- a/app.py\\n+++ b/app.py\\n@@ -1,2 +1,2 @@\\n line one\\n-line three\\n+line changed\\n"
+    try:
+        apply_unified_diff(original, patch)
+    except ValueError as exc:
+        assert "does not match" in str(exc)
+    else:
+        raise AssertionError("Mismatched patch should be rejected")
+
+
+def test_parse_single_file_patch_rejects_multiple_files():
+    patch = "diff --git a/a.py b/a.py\\n--- a/a.py\\n+++ b/a.py\\n@@ -1 +1 @@\\n-a\\n+b\\ndiff --git a/b.py b/b.py\\n--- a/b.py\\n+++ b/b.py\\n@@ -1 +1 @@\\n-c\\n+d\\n"
+    try:
+        parse_single_file_patch(patch)
+    except ValueError as exc:
+        assert "exactly one file" in str(exc)
+    else:
+        raise AssertionError("Multi-file patch should be rejected")
