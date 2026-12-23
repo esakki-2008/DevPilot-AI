@@ -1,3 +1,5 @@
+import hmac
+
 import httpx
 from fastapi import APIRouter, Header, HTTPException
 from app.schemas import AssistantRequest, CodeChangeRequest, PullRequestReviewRequest
@@ -56,7 +58,7 @@ async def review_pr(request: PullRequestReviewRequest) -> dict:
 
 @router.post("/publish-review")
 async def publish_review(request: PullRequestReviewRequest, x_devpilot_action_key: str | None = Header(default=None)) -> dict:
-    if not settings.github_publish_key or x_devpilot_action_key != settings.github_publish_key:
+    if not settings.github_publish_key or not x_devpilot_action_key or not hmac.compare_digest(x_devpilot_action_key, settings.github_publish_key):
         raise HTTPException(status_code=401, detail="A valid DevPilot publish key is required for GitHub write actions.")
     try:
         review = await review_pull_request(str(request.repository_url), request.pr_number)
