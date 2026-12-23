@@ -39,6 +39,9 @@ export default function App() {
   const [publishKey, setPublishKey] = useState('')
   const [publishReviewError, setPublishReviewError] = useState('')
   const [publishReviewLoading, setPublishReviewLoading] = useState(false)
+  const [applyFixLoading, setApplyFixLoading] = useState(false)
+  const [applyFixError, setApplyFixError] = useState('')
+  const [appliedFixPR, setAppliedFixPR] = useState<any>(null)
 
   async function reviewPullRequest(e: FormEvent) {
     e.preventDefault(); setPrReviewError(''); setPrReview(null)
@@ -66,6 +69,20 @@ export default function App() {
       setPublishedReview(data)
     } catch (err) { setPublishReviewError(err instanceof Error ? err.message : 'Could not publish GitHub review.') }
     finally { setPublishReviewLoading(false) }
+  }
+
+  async function applyApprovedFix() {
+    if (!prReview?.fix_diff || !prReview?.head_sha) return
+    if (!publishKey) { setApplyFixError('Enter your publish action key first.'); return }
+    if (!window.confirm('Create a new fix branch and follow-up pull request from this exact proposed one-file patch? No tests will be run and the new PR will require your review.')) return
+    setApplyFixError(''); setAppliedFixPR(null); setApplyFixLoading(true)
+    try {
+      const response = await fetch(API + '/assistant/apply-fix', { method:'POST', headers:{'Content-Type':'application/json','X-DevPilot-Action-Key':publishKey}, body:JSON.stringify({repository_url:repoUrl.trim(), pr_number:Number(prNumber), expected_head_sha:prReview.head_sha, fix_diff:prReview.fix_diff}) })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.detail || 'Could not create the proposed fix pull request.')
+      setAppliedFixPR(data)
+    } catch (err) { setApplyFixError(err instanceof Error ? err.message : 'Could not apply the proposed fix.') }
+    finally { setApplyFixLoading(false) }
   }
 
   async function inspectRepo(e: FormEvent) {
@@ -194,7 +211,7 @@ export default function App() {
             <p className="pr-review-summary">{prReview.summary}</p>
             {prReview.findings.map((finding:any,i:number)=><div className="finding" key={i}><div className="finding-icon"><AlertTriangle size={15}/></div><div><b>{finding.title}</b><p>{finding.explanation}</p><small>{finding.file}{finding.line?" · line "+finding.line:""} · {finding.severity}</small>{finding.evidence&&<pre className="pr-evidence">{finding.evidence}</pre>}{finding.suggested_fix&&<p><b>Suggested fix:</b> {finding.suggested_fix}</p>}</div></div>)}
             {prReview.suggested_tests.map((test:string,i:number)=><p className="analysis-signal" key={i}>Test: {test}</p>)}
-            {prReview.fix_diff&&<div className="ai-answer"><div><GitBranch size={15}/> PROPOSED AUTO-FIX · NOT APPLIED</div><pre className="pr-fix-diff">{prReview.fix_diff}</pre><p>{prReview.fix_notes}</p><button type="button" className="copy-proposal-btn" onClick={()=>navigator.clipboard.writeText(prReview.fix_diff)}><Copy size={13}/> Copy proposed patch</button></div>}
+            {prReview.fix_diff&&<div className="ai-answer"><div><GitBranch size={15}/> PROPOSED AUTO-FIX · NOT APPLIED</div><pre className="pr-fix-diff">{prReview.fix_diff}</pre><p>{prReview.fix_notes}</p><div className="pr-fix-actions"><button type="button" className="copy-proposal-btn" onClick={()=>navigator.clipboard.writeText(prReview.fix_diff)}><Copy size={13}/> Copy proposed patch</button><button type="button" className="secondary-btn" onClick={applyApprovedFix} disabled={applyFixLoading}>{applyFixLoading?<><LoaderCircle className="spin" size={14}/> Creating fix PR</>:<>Create fix branch + PR <GitBranch size={13}/></>}</button></div>{applyFixError&&<div className="error-message"><AlertTriangle size={14}/>{applyFixError}</div>}{appliedFixPR&&<div className="disclaimer"><Check size={14}/> Fix branch created. <a href={appliedFixPR.pull_request_url} target="_blank" rel="noreferrer">Review follow-up PR #{appliedFixPR.pull_request_number}</a></div>}</div>}
             {prReview.truncated&&<div className="disclaimer"><Info size={14}/> Review coverage was truncated by safety limits.</div>}
             <div className="disclaimer"><LockKeyhole size={14}/> Human approval required · No GitHub writes · No tests executed · No commits or merges performed.</div>
           </div>}
