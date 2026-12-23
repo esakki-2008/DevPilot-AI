@@ -113,3 +113,6 @@ The dashboard's **Full codebase analysis** action calls `POST /api/repositories/
 - An optional Gemini engineering review when `GEMINI_API_KEY` is configured on the backend. The prompt treats repository content as untrusted evidence and asks the model to cite paths and separate observations from hypotheses.
 
 The score is a prioritization heuristic, not a certified quality or security rating. This feature does not resolve transitive dependencies, run static-analysis engines, execute tests, validate runtime behavior, or prove deployment readiness. The API reports when its file coverage is truncated. Public repositories only; private GitHub App access is not implemented.
+
+
+The analysis inventory also extracts direct dependencies from supported `package.json` and `requirements.txt` files and reports heuristic API-route, database-library, and authentication-library signals. These are discovery hints only; they do not establish that a component is configured securely or that a dependency is vulnerability-free.
