@@ -148,7 +148,8 @@ Safety and coverage boundaries:
 2. Set a long random `GITHUB_PUBLISH_KEY` on the backend. This is a shared admin gate for the current single-workspace preview, not multi-user authentication.
 3. Set `GEMINI_API_KEY` on the backend.
 4. In the dashboard, inspect the repository, enter a PR number, and run the review.
-5. Enter the publish action key and explicitly choose **Publish review comments to GitHub**. DevPilot re-runs the review, checks that the PR head has not changed, validates each finding line against the current diff, and posts a GitHub `COMMENT` review. It never approves or merges.\n6. To apply the suggested one-file patch, use **Create fix branch + PR**. DevPilot checks the PR head SHA and exact patch context, creates a new branch from the reviewed PR head, commits only the changed file, and opens a follow-up PR targeting the original PR branch. This requires Contents read/write and Pull requests read/write. It does not run tests or merge.
+5. Enter the publish action key and explicitly choose **Publish review comments to GitHub**. DevPilot re-runs the review, checks that the PR head has not changed, validates each finding line against the current diff, and posts a GitHub `COMMENT` review. It never approves or merges.
+6. To apply the suggested one-file patch, use **Create fix branch + PR**. DevPilot checks the PR head SHA and exact patch context, creates a new branch from the reviewed PR head, commits only the changed file, and opens a follow-up PR targeting the original PR branch. This requires Contents read/write and Pull requests read/write. It does not run tests or merge.
 
 ### Configure automatic PR review
 
