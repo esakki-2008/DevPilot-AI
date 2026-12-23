@@ -49,7 +49,7 @@ async def analyze_repository(url: str, ref: str | None = None, github_token: str
         repo_response.raise_for_status()
         repo = repo_response.json()
         if repo.get("private"):
-            raise ValueError("Private repositories are not supported until GitHub App access is configured.")
+            raise ValueError("Private repository full-codebase scanning is not supported yet. Private PR review uses your connected GitHub token.")
         branch = ref or repo.get("default_branch", "main")
         tree_response = await client.get(f"{GITHUB_API}/repos/{owner}/{name}/git/trees/{quote(branch, safe='')}?recursive=1")
         tree_response.raise_for_status()
