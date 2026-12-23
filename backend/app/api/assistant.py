@@ -1,6 +1,7 @@
 import httpx
 from fastapi import APIRouter, HTTPException
-from app.schemas import AssistantRequest, CodeChangeRequest
+from app.schemas import AssistantRequest, CodeChangeRequest, PullRequestReviewRequest
+from app.services.pr_review import review_pull_request
 from app.services.ai import ask_gemini
 
 router = APIRouter(prefix="/assistant", tags=["assistant"])
@@ -37,3 +38,16 @@ async def propose_change(request: CodeChangeRequest) -> dict[str, str | bool]:
         raise HTTPException(status_code=502, detail="The AI provider request failed. Check the API key, model, and free-tier quota.") from exc
     except httpx.RequestError as exc:
         raise HTTPException(status_code=502, detail="Could not connect to the AI provider.") from exc
+
+@router.post("/review-pr")
+async def review_pr(request: PullRequestReviewRequest) -> dict:
+    try:
+        return await review_pull_request(str(request.repository_url), request.pr_number)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except httpx.HTTPStatusError as exc:
+        if exc.response.status_code == 403:
+            raise HTTPException(status_code=429, detail="GitHub API rate limit reached. Try again later.") from exc
+        raise HTTPException(status_code=502, detail="GitHub could not provide pull request data.") from exc
+    except httpx.RequestError as exc:
+        raise HTTPException(status_code=502, detail="Could not connect to GitHub. Please retry.") from exc
