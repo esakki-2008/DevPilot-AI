@@ -171,7 +171,8 @@ async def analyze_repository(url: str, ref: str | None = None, github_token: str
             f"Repository: {repo.get('full_name', name)}\\n"
             f"Inventory: {len(paths)} source files analysed; manifests={manifests[:20]}; "
             f"tests={tests[:20]}; README={docs}; CI={ci}.\\n"
-            f"Heuristic findings: {findings[:50]}\\n\\nSource excerpts:\\n{excerpts}"
+            f"Heuristic findings: {findings[:50]}\\n\\nSource excerpts:\\n{excerpts}",
+            api_key=gemini_api_key,
         )
         ai_review_status = "generated"
     except ValueError:
