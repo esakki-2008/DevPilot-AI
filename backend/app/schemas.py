@@ -27,3 +27,7 @@ class RepositoryFileRequest(BaseModel):
 class RepositoryAnalyzeRequest(BaseModel):
     url: HttpUrl
     ref: str | None = Field(default=None, max_length=200)
+
+class PullRequestReviewRequest(BaseModel):
+    repository_url: HttpUrl
+    pr_number: int = Field(ge=1, le=2_147_483_647)
