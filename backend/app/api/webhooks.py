@@ -2,6 +2,8 @@ import hashlib
 import hmac
 import json
 
+import httpx
+
 from fastapi import APIRouter, Header, HTTPException, Request
 
 from app.core.config import settings
@@ -54,6 +56,12 @@ async def github_webhook(
         published = await publish_pull_request_review(repository_url, pr_number, review)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except httpx.HTTPStatusError as exc:
+        if exc.response.status_code == 403:
+            raise HTTPException(status_code=429, detail="GitHub denied the automatic review or rate limit was reached.") from exc
+        raise HTTPException(status_code=502, detail="GitHub could not publish the automatic review.") from exc
+    except httpx.RequestError as exc:
+        raise HTTPException(status_code=502, detail="Could not connect to GitHub.") from exc
     return {
         "accepted": True,
         "processed": True,
