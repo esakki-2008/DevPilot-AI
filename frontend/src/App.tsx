@@ -2,7 +2,7 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { Activity, ArrowUpRight, Bot, Check, ChevronDown, CircleHelp, Code2, Command, Copy, GitBranch, Github, LayoutDashboard, LoaderCircle, LockKeyhole, Search, ShieldCheck, Sparkles, Terminal, Zap, AlertTriangle, Info, ExternalLink } from 'lucide-react'
 
 type Finding = { severity: string; title: string; detail: string; file: string; line?: number }
-type Report = { full_name: string; description: string | null; default_branch: string; stars: number; language: string | null; files_scanned: number; findings: Finding[]; languages: Record<string, number> }
+type RepoFile = { path: string; size: number };\ntype Report = { full_name: string; description: string | null; default_branch: string; stars: number; language: string | null; files_scanned: number; findings: Finding[]; languages: Record<string, number>; files: RepoFile[]; file_list_truncated: boolean }
 const API = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000/api'
 
 export default function App() {
@@ -23,7 +23,7 @@ export default function App() {
   const [changeError, setChangeError] = useState('')
   const [changeLoading, setChangeLoading] = useState(false)
   const [proposalCopied, setProposalCopied] = useState(false)
-  const [copyError, setCopyError] = useState('')
+  const [copyError, setCopyError] = useState('')\n  const [selectedRepoFile, setSelectedRepoFile] = useState('')\n  const [fileLoading, setFileLoading] = useState(false)
 
   async function inspectRepo(e: FormEvent) {
     e.preventDefault(); setError(''); setReport(null)
@@ -38,7 +38,7 @@ export default function App() {
     finally { setLoading(false) }
   }
 
-  async function askDevPilot(e: FormEvent) {
+  async function loadSelectedFile() {\n    if (!report || !selectedRepoFile) return\n    setFileLoading(true); setChangeError('')\n    try {\n      const response = await fetch(API + '/repositories/file', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({url:repoUrl.trim(), path:selectedRepoFile, ref:report.default_branch}) })\n      const data = await response.json()\n      if (!response.ok) throw new Error(data.detail || 'Could not load repository file.')\n      setChangePath(data.path); setChangeCode(data.content); setChangeProposal('')\n    } catch (err) { setChangeError(err instanceof Error ? err.message : 'Could not load the selected file.') }\n    finally { setFileLoading(false) }\n  }\n\n  async function askDevPilot(e: FormEvent) {
     e.preventDefault(); setAiError(''); setAiAnswer(''); setAiLoading(true)
     try {
       const response = await fetch(API + '/assistant/ask', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({question, code:codeSnippet}) })
@@ -98,13 +98,13 @@ export default function App() {
         <section className="assistant-card change-card">
           <div className="assistant-title"><div className="assistant-icon"><GitBranch size={19}/></div><div><h2>Propose a code change</h2><p>Generate a suggested diff for review. Nothing is committed or executed.</p></div><span className="step-tag">HUMAN REVIEW</span></div>
           <form onSubmit={proposeChange} className="assistant-form">
-            <label>What should change?<input value={changeTask} onChange={e=>setChangeTask(e.target.value)} minLength={5} maxLength={1200} required /></label>
+            <label>Load a file from the connected repository<select value={selectedRepoFile} onChange={e=>setSelectedRepoFile(e.target.value)} disabled={!report || report.files.length===0}><option value="">Choose a source file…</option>{report?.files.map(file=><option key={file.path} value={file.path}>{file.path} · {formatBytes(file.size)}</option>)}</select></label><button type="button" className="secondary-btn" onClick={loadSelectedFile} disabled={!report || !selectedRepoFile || fileLoading}>{fileLoading?<><LoaderCircle className="spin" size={15}/> Loading file</>:<>Load selected file into proposal <ArrowUpRight size={14}/></>}</button>{report?.file_list_truncated&&<p className="file-list-note">Showing the first 500 supported source files. Large and binary files are excluded.</p>}\n            <label>What should change?<input value={changeTask} onChange={e=>setChangeTask(e.target.value)} minLength={5} maxLength={1200} required /></label>
             <label>Target file path<input value={changePath} onChange={e=>setChangePath(e.target.value)} minLength={1} maxLength={240} required /></label>
             <label>Current file contents <span className="optional-label">UP TO 16,000 CHARACTERS</span><textarea value={changeCode} onChange={e=>setChangeCode(e.target.value)} maxLength={16000} rows={6} required placeholder="Paste the current contents of one file..." /></label>
             <button className="primary-btn" disabled={changeLoading || changeCode.length===0}>{changeLoading?<><LoaderCircle className="spin" size={16}/> Drafting proposal</>:<>Generate change proposal <GitBranch size={15}/></>}</button>
           </form>
           {changeError&&<div className="error-message"><AlertTriangle size={15}/>{changeError}</div>}
-          {changeProposal&&<div className="ai-answer proposal-result">  <div className="proposal-result-head"><span><ShieldCheck size={15}/> PROPOSAL · REVIEW BEFORE USE</span><button type="button" className="copy-proposal-btn" onClick={copyProposal}><Copy size={13}/>{proposalCopied ? "Copied" : "Copy proposal"}</button></div>  <p>{changeProposal}</p></div>{copyError&&<div className="error-message">{copyError}</div>}}
+          {changeProposal&&<><div className="ai-answer proposal-result"><div className="proposal-result-head"><span><ShieldCheck size={15}/> PROPOSAL · REVIEW BEFORE USE</span><button type="button" className="copy-proposal-btn" onClick={copyProposal}><Copy size={13}/>{proposalCopied ? "Copied" : "Copy proposal"}</button></div><p>{changeProposal}</p></div>{copyError&&<div className="error-message">{copyError}</div>}</>}
           <div className="connect-foot"><LockKeyhole size={13}/> Proposal only · No files changed · No code executed · Human approval required</div>
         </section>
         <section className="metrics-grid"><Metric icon={<Github size={17}/>} label="Repositories" value={report?'01':'—'} note={report?'1 inspected':'Connect your first repo'}/><Metric icon={<ShieldCheck size={17}/>} label="Security flags" value={report?String(high):'—'} note={report?'Possible credential patterns':'Awaiting repository scan'} tone={high?'warning':''}/><Metric icon={<Code2 size={17}/>} label="Files inspected" value={report?String(report.files_scanned):'—'} note={report?'Static source scan':'No scan performed yet'}/><Metric icon={<Zap size={17}/>} label="Code markers" value={report?String(info):'—'} note={report?'TODOs and FIXMEs':'Awaiting repository scan'}/></section>
