@@ -115,10 +115,10 @@ async def analyze_repository(url: str, ref: str | None = None) -> dict:
             for line in content.splitlines():
                 item = line.strip()
                 if item and not item.startswith(("#", "-")):
-                    match = re.match(r"([A-Za-z0-9_.-]+)\\s*(?:==|~=|>=|<=|>|<)?\\s*([^;\\s]*)", item)
+                    match = re.match(r"([A-Za-z0-9_.-]+)\s*(?:==|~=|>=|<=|>|<)?\s*([^;\s]*)", item)
                     if match:
                         dependency_inventory.append({"name": match.group(1), "version": match.group(2) or "unspecified", "manifest": path, "group": "runtime"})
-        for pattern, label in ((r"(?i)@(?:app|router)\\.(?:get|post|put|patch|delete)", "Python route decorators"), (r"(?i)app\\.(?:get|post|put|patch|delete)\\s*\\(", "JavaScript route handlers"), (r"(?i)Map(?:Get|Post|Put|Delete)\\s*\\(", ".NET minimal API routes")):
+        for pattern, label in ((r"(?i)@(?:app|router)\.(?:get|post|put|patch|delete)", "Python route decorators"), (r"(?i)app\.(?:get|post|put|patch|delete)\s*\(", "JavaScript route handlers"), (r"(?i)Map(?:Get|Post|Put|Delete)\s*\(", ".NET minimal API routes")):
             if re.search(pattern, content):
                 api_signals.append(f"{label}: {path}")
         for token in ("sqlalchemy", "psycopg", "sqlite", "mongoose", "prisma", "mongodb", "sequelize", "typeorm", "postgres"):
