@@ -2,7 +2,7 @@
 
 An AI-assisted software engineering workspace for repository intelligence, safer code changes, and human-reviewed delivery.
 
-## Current release: foundation (v0.3.0) + change proposal API preview
+## Current release: foundation (v0.4.0) + AI pull request review preview
 
 ### Available now
 - Responsive React + TypeScript engineering dashboard.
@@ -10,11 +10,11 @@ An AI-assisted software engineering workspace for repository intelligence, safer
 - Optional Gemini-powered code Q&A endpoint and dashboard panel (requires your own API key; free-tier quotas and provider terms apply).
 - Public GitHub repository inspection: repository metadata, default branch, star count, language statistics, and a bounded source-file scan.
 - Basic static signals for TODO/FIXME markers and possible hardcoded credential assignments.
-- **AI code-change proposal panel** in the dashboard, backed by `POST /api/assistant/propose-change`. Submit a task, target file path, and current file contents to receive a proposed rationale, unified diff, suggested tests, and risks for human review.
+- **AI code-change proposal panel** in the dashboard, backed by `POST /api/assistant/propose-change`. Submit a task, target file path, and current file contents to receive a proposed rationale, unified diff, suggested tests, and risks for human review.\n- **AI Pull Request Reviewer + Auto-Fix preview** at `POST /api/assistant/review-pr`. Submit the public repository URL already entered in the dashboard and an open PR number to review up to 20 changed files, receive evidence-backed findings, suggested regression tests, and an optional unified fix proposal.
 - GitHub Actions CI workflow for backend tests and frontend production build.
 
 ### Not implemented yet
-Private-repository installation, automatic patch application, isolated test execution, pull-request creation, user accounts, billing, and team workspaces. The proposal endpoint only returns text; it does not edit files, execute code, or write to GitHub.
+Private-repository installation, automatic PR webhooks, automatic patch application, isolated test execution, posting inline review comments, user accounts, billing, and team workspaces. The PR reviewer returns findings and a proposed patch only; it does not edit files, execute code, post comments, commit, or write to GitHub.
 
 ## Architecture
 
@@ -116,3 +116,20 @@ The score is a prioritization heuristic, not a certified quality or security rat
 
 
 The analysis inventory also extracts direct dependencies from supported `package.json` and `requirements.txt` files and reports heuristic API-route, database-library, and authentication-library signals. These are discovery hints only; they do not establish that a component is configured securely or that a dependency is vulnerability-free.
+
+
+## AI Pull Request Reviewer + Auto-Fix (preview)
+
+1. Enter a public GitHub repository URL in the dashboard.
+2. Enter the number of an open pull request from that repository.
+3. DevPilot fetches the PR metadata and changed-file patches from GitHub's public API.
+4. Gemini reviews the bounded diff and returns a summary, severity-ranked findings, file/line evidence where available, suggested regression tests, and an optional unified patch.
+5. Inspect and copy the proposed patch manually. Nothing is applied automatically.
+
+Safety and coverage boundaries:
+- Public repositories and open same-repository PRs only; fork-origin PRs and private repositories are not supported by this preview.
+- Reviews are bounded to 20 changed files and 45,000 diff characters; files without text patches may be skipped. The response reports truncation.
+- PR titles, descriptions, paths, and diffs are treated as untrusted data in the model prompt. Findings are validated against the fetched changed-file list.
+- AI findings and patches may be wrong. Review every item and run tests yourself before adopting a patch.
+- This preview does not post GitHub review comments, write to branches, execute tests, approve PRs, or merge PRs.
+- A production GitHub App/webhook integration, authenticated private-repository support, inline comments, and a separately confirmed patch-application flow remain future work.
