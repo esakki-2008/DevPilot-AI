@@ -10,7 +10,7 @@ An AI-assisted software engineering workspace for repository intelligence, safer
 - Optional Gemini-powered code Q&A endpoint and dashboard panel (requires your own API key; free-tier quotas and provider terms apply).
 - Public GitHub repository inspection: repository metadata, default branch, star count, language statistics, and a bounded source-file scan.
 - Basic static signals for TODO/FIXME markers and possible hardcoded credential assignments.
-- **AI code-change proposal API preview** at `POST /api/assistant/propose-change`. Submit a task, target file path, and current file contents to receive a proposed rationale, unified diff, suggested tests, and risks for human review.
+- **AI code-change proposal panel** in the dashboard, backed by `POST /api/assistant/propose-change`. Submit a task, target file path, and current file contents to receive a proposed rationale, unified diff, suggested tests, and risks for human review.
 - GitHub Actions CI workflow for backend tests and frontend production build.
 
 ### Not implemented yet
@@ -91,7 +91,7 @@ Free web services may spin down when idle; the first request after inactivity ca
 ## Roadmap
 
 1. Foundation and repository intelligence — implemented on the foundation branch.
-2. AI code-change proposal API — preview implemented; frontend review workflow is next.
+2. AI code-change proposal workflow — implemented as a proposal-only dashboard panel and API.
 3. GitHub App authentication and private repository access.
 4. Patch application, diff review, and human-approved pull requests.
 5. Isolated verification, usage limits, and deployment hardening.
