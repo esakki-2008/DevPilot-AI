@@ -56,20 +56,22 @@ async def inspect_repository(url: str, github_token: str | None = None) -> dict:
         supported = [item for item in blobs if item.get("path", "").lower().endswith(SOURCE_EXTENSIONS)]
         selected = supported[:MAX_FILES]
         findings = []
-        for item in selected:
-            path = item["path"]
-            raw = await client.get(f"https://raw.githubusercontent.com/{owner}/{name}/{quote(branch, safe='')}/{quote(path, safe='/')}")
-            if raw.status_code != 200:
-                continue
-            for line_no, line in enumerate(raw.text[:MAX_FILE_BYTES].splitlines(), 1):
-                stripped = line.strip()
-                if "TODO" in stripped or "FIXME" in stripped:
-                    findings.append({"severity":"info","title":"Unresolved code marker","detail":stripped[:220],"file":path,"line":line_no})
-                credential = re.search(r'(?i)(api[_-]?key|secret|password|token)\s*[:=]\s*[A-Za-z0-9_-]{16,}', stripped)
-                if credential and not path.endswith(".example"):
-                    findings.append({"severity":"high","title":"Possible hardcoded credential","detail":"A credential-like assignment was detected. Verify and rotate any exposed secret.","file":path,"line":line_no})
+        # Raw source downloads are public and do not need the user's GitHub API token.
+        async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as raw_client:
+            for item in selected:
+                path = item["path"]
+                raw = await raw_client.get(f"https://raw.githubusercontent.com/{owner}/{name}/{quote(branch, safe='')}/{quote(path, safe='/')}")
+                if raw.status_code != 200:
+                    continue
+                for line_no, line in enumerate(raw.text[:MAX_FILE_BYTES].splitlines(), 1):
+                    stripped = line.strip()
+                    if "TODO" in stripped or "FIXME" in stripped:
+                        findings.append({"severity":"info","title":"Unresolved code marker","detail":stripped[:220],"file":path,"line":line_no})
+                    credential = re.search(r'(?i)(api[_-]?key|secret|password|token)\s*[:=]\s*[A-Za-z0-9_-]{16,}', stripped)
+                    if credential and not path.endswith(".example"):
+                        findings.append({"severity":"high","title":"Possible hardcoded credential","detail":"A credential-like assignment was detected. Verify and rotate any exposed secret.","file":path,"line":line_no})
+                    if len(findings) >= 60: break
                 if len(findings) >= 60: break
-            if len(findings) >= 60: break
         langs_response = await client.get(f"{GITHUB_API}/repos/{owner}/{name}/languages")
         languages = langs_response.json() if langs_response.status_code == 200 else {}
         return {"full_name":repo.get("full_name",f"{owner}/{name}"),"description":repo.get("description"),"default_branch":branch,"stars":repo.get("stargazers_count",0),"language":repo.get("language"),"files_scanned":len(selected),"findings":findings,"languages":languages,"files":[{"path":item["path"],"size":item.get("size",0)} for item in supported[:500]],"file_list_truncated":len(supported)>500 or bool(tree_payload.get("truncated"))}
