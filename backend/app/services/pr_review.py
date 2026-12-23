@@ -14,7 +14,7 @@ MAX_FILE_PATCH_CHARS = 6_000
 def _extract_json(text: str) -> dict:
     candidate = text.strip()
     if candidate.startswith("```"):
-        candidate = re.sub(r"^\`\`\`(?:json)?\\s*|\\s*\`\`\`$", "", candidate, flags=re.IGNORECASE)
+        candidate = re.sub(r"^```(?:json)?\s*|\s*```$", "", candidate, flags=re.IGNORECASE)
     start, end = candidate.find("{"), candidate.rfind("}")
     if start < 0 or end <= start:
         raise ValueError("The AI reviewer returned an invalid response. Please retry.")
