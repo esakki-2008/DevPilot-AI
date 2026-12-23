@@ -14,7 +14,7 @@ def test_review_pr_requires_positive_pr_number():
 
 
 def test_review_pr_returns_human_approval_gate(monkeypatch):
-    async def fake_review(repository_url, pr_number):
+    async def fake_review(repository_url, pr_number, github_token, gemini_api_key):
         return {
             "repository": "example/project",
             "pull_request": pr_number,
@@ -33,6 +33,7 @@ def test_review_pr_returns_human_approval_gate(monkeypatch):
     response = client.post(
         "/api/assistant/review-pr",
         json={"repository_url": "https://github.com/example/project", "pr_number": 7},
+        headers={"X-GitHub-Token": "user-github-token", "X-Gemini-Api-Key": "user-gemini-key"},
     )
     assert response.status_code == 200
     body = response.json()
@@ -51,3 +52,21 @@ def test_review_json_parser_rejects_malformed_response():
         assert "invalid response" in str(exc)
     else:
         raise AssertionError("Malformed model output should be rejected")
+
+
+def test_review_pr_requires_user_owned_provider_keys():
+    response = client.post(
+        "/api/assistant/review-pr",
+        json={"repository_url": "https://github.com/example/project", "pr_number": 7},
+    )
+    assert response.status_code == 401
+    assert "own Gemini" in response.json()["detail"]
+
+
+def test_assistant_requires_user_gemini_key():
+    response = client.post(
+        "/api/assistant/ask",
+        json={"question": "Explain this function"},
+    )
+    assert response.status_code == 503
+    assert "your own Gemini API key" in response.json()["detail"]

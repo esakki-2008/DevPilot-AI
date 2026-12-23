@@ -34,9 +34,11 @@ def validate_repo_path(path: str) -> str:
         raise ValueError("This file type is not supported for source inspection.")
     return candidate
 
-async def inspect_repository(url: str) -> dict:
+async def inspect_repository(url: str, github_token: str | None = None) -> dict:
     owner, name = parse_github_url(url)
     headers = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
+    if github_token:
+        headers["Authorization"] = f"Bearer {github_token}"
     async with httpx.AsyncClient(timeout=15.0, headers=headers, follow_redirects=True) as client:
         response = await client.get(f"{GITHUB_API}/repos/{owner}/{name}")
         if response.status_code == 404:
@@ -44,7 +46,7 @@ async def inspect_repository(url: str) -> dict:
         response.raise_for_status()
         repo = response.json()
         if repo.get("private"):
-            raise ValueError("Private repositories require a GitHub App connection, which is not configured yet.")
+            raise ValueError("Private repository source scanning is not supported yet. Private PR review uses your connected GitHub token.")
         branch = repo.get("default_branch", "main")
         tree_response = await client.get(f"{GITHUB_API}/repos/{owner}/{name}/git/trees/{quote(branch, safe='') }?recursive=1")
         tree_response.raise_for_status()
@@ -54,33 +56,37 @@ async def inspect_repository(url: str) -> dict:
         supported = [item for item in blobs if item.get("path", "").lower().endswith(SOURCE_EXTENSIONS)]
         selected = supported[:MAX_FILES]
         findings = []
-        for item in selected:
-            path = item["path"]
-            raw = await client.get(f"https://raw.githubusercontent.com/{owner}/{name}/{quote(branch, safe='')}/{quote(path, safe='/')}")
-            if raw.status_code != 200:
-                continue
-            for line_no, line in enumerate(raw.text[:MAX_FILE_BYTES].splitlines(), 1):
-                stripped = line.strip()
-                if "TODO" in stripped or "FIXME" in stripped:
-                    findings.append({"severity":"info","title":"Unresolved code marker","detail":stripped[:220],"file":path,"line":line_no})
-                credential = re.search(r'(?i)(api[_-]?key|secret|password|token)\s*[:=]\s*[A-Za-z0-9_-]{16,}', stripped)
-                if credential and not path.endswith(".example"):
-                    findings.append({"severity":"high","title":"Possible hardcoded credential","detail":"A credential-like assignment was detected. Verify and rotate any exposed secret.","file":path,"line":line_no})
+        # Raw source downloads are public and do not need the user's GitHub API token.
+        async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as raw_client:
+            for item in selected:
+                path = item["path"]
+                raw = await raw_client.get(f"https://raw.githubusercontent.com/{owner}/{name}/{quote(branch, safe='')}/{quote(path, safe='/')}")
+                if raw.status_code != 200:
+                    continue
+                for line_no, line in enumerate(raw.text[:MAX_FILE_BYTES].splitlines(), 1):
+                    stripped = line.strip()
+                    if "TODO" in stripped or "FIXME" in stripped:
+                        findings.append({"severity":"info","title":"Unresolved code marker","detail":stripped[:220],"file":path,"line":line_no})
+                    credential = re.search(r'(?i)(api[_-]?key|secret|password|token)\s*[:=]\s*[A-Za-z0-9_-]{16,}', stripped)
+                    if credential and not path.endswith(".example"):
+                        findings.append({"severity":"high","title":"Possible hardcoded credential","detail":"A credential-like assignment was detected. Verify and rotate any exposed secret.","file":path,"line":line_no})
+                    if len(findings) >= 60: break
                 if len(findings) >= 60: break
-            if len(findings) >= 60: break
         langs_response = await client.get(f"{GITHUB_API}/repos/{owner}/{name}/languages")
         languages = langs_response.json() if langs_response.status_code == 200 else {}
         return {"full_name":repo.get("full_name",f"{owner}/{name}"),"description":repo.get("description"),"default_branch":branch,"stars":repo.get("stargazers_count",0),"language":repo.get("language"),"files_scanned":len(selected),"findings":findings,"languages":languages,"files":[{"path":item["path"],"size":item.get("size",0)} for item in supported[:500]],"file_list_truncated":len(supported)>500 or bool(tree_payload.get("truncated"))}
 
-async def fetch_repository_file(url: str, path: str, ref: str | None = None) -> dict:
+async def fetch_repository_file(url: str, path: str, ref: str | None = None, github_token: str | None = None) -> dict:
     owner, name = parse_github_url(url)
     safe_path = validate_repo_path(path)
     headers = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
+    if github_token:
+        headers["Authorization"] = f"Bearer {github_token}"
     encoded_path = quote(safe_path, safe="/")
     async with httpx.AsyncClient(timeout=15.0, headers=headers, follow_redirects=True) as client:
         response = await client.get(f"{GITHUB_API}/repos/{owner}/{name}/contents/{encoded_path}", params={"ref": ref} if ref else {})
         if response.status_code == 404:
-            raise ValueError("The selected file was not found in this public repository.")
+            raise ValueError("The selected file was not found or is not accessible with this GitHub token.")
         response.raise_for_status()
         payload = response.json()
         if payload.get("type") != "file" or payload.get("size", MAX_PROPOSAL_BYTES + 1) > MAX_PROPOSAL_BYTES:
