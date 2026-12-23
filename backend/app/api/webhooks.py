@@ -1,16 +1,11 @@
 import hashlib
 import hmac
 import json
-import logging
 
-from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, Request
-
+from fastapi import APIRouter, Header, HTTPException, Request
 from app.core.config import settings
-from app.services.pr_publish import publish_pull_request_review
-from app.services.pr_review import review_pull_request
 
 router = APIRouter(prefix="/webhooks", tags=["webhooks"])
-logger = logging.getLogger(__name__)
 
 
 def verify_github_signature(body: bytes, signature: str | None, secret: str | None) -> bool:
@@ -20,22 +15,9 @@ def verify_github_signature(body: bytes, signature: str | None, secret: str | No
     return hmac.compare_digest(expected, signature)
 
 
-async def process_pull_request_event(repository_url: str, pr_number: int) -> None:
-    try:
-        review = await review_pull_request(repository_url, pr_number)
-        result = await publish_pull_request_review(repository_url, pr_number, review)
-        logger.info(
-            "DevPilot automatic PR review published: repository=%s pr=%s comments=%s url=%s",
-            review.get("repository"), pr_number, result.get("inline_comments_posted"), result.get("review_url"),
-        )
-    except Exception:
-        logger.exception("DevPilot automatic PR review failed for %s#%s", repository_url, pr_number)
-
-
 @router.post("/github", status_code=202)
 async def github_webhook(
     request: Request,
-    background_tasks: BackgroundTasks,
     x_hub_signature_256: str | None = Header(default=None),
     x_github_event: str | None = Header(default=None),
 ) -> dict:
@@ -46,23 +28,12 @@ async def github_webhook(
         raise HTTPException(status_code=401, detail="Invalid GitHub webhook signature.")
     if x_github_event != "pull_request":
         return {"accepted": True, "queued": False, "reason": "event_not_supported"}
-
     try:
-        payload = json.loads(body)
+        json.loads(body)
     except json.JSONDecodeError as exc:
         raise HTTPException(status_code=400, detail="Invalid webhook JSON.") from exc
-    action = payload.get("action")
-    if action not in {"opened", "reopened", "synchronize"}:
-        return {"accepted": True, "queued": False, "reason": "action_not_supported"}
-    if not settings.auto_review_on_webhook:
-        return {"accepted": True, "queued": False, "reason": "automatic_review_disabled"}
-    if not settings.github_token or not settings.gemini_api_key:
-        raise HTTPException(status_code=503, detail="Automatic reviews require GITHUB_TOKEN and GEMINI_API_KEY.")
-
-    repository_url = (payload.get("repository") or {}).get("html_url")
-    pr_number = (payload.get("pull_request") or {}).get("number")
-    if not isinstance(repository_url, str) or not isinstance(pr_number, int):
-        raise HTTPException(status_code=400, detail="Webhook payload is missing repository or pull request details.")
-
-    background_tasks.add_task(process_pull_request_event, repository_url, pr_number)
-    return {"accepted": True, "queued": True, "pull_request": pr_number}
+    # A shared webhook cannot safely select one user's BYOK credentials.
+    # Automatic reviews stay disabled until per-user webhook ownership is available.
+    if settings.auto_review_on_webhook:
+        raise HTTPException(status_code=503, detail="Automatic webhook reviews are disabled in BYOK mode until per-user webhook ownership is configured.")
+    return {"accepted": True, "queued": False, "reason": "byok_manual_review_required"}
