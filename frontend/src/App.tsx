@@ -44,13 +44,20 @@ export default function App() {
   const [applyFixError, setApplyFixError] = useState('')
   const [appliedFixPR, setAppliedFixPR] = useState<any>(null)
 
+  async function apiFetch(input: RequestInfo | URL, init: RequestInit = {}) {
+    const headers = new Headers(init.headers)
+    if (githubToken) headers.set('X-GitHub-Token', githubToken)
+    if (geminiApiKey) headers.set('X-Gemini-Api-Key', geminiApiKey)
+    return fetch(input, { ...init, headers })
+  }
+
   async function reviewPullRequest(e: FormEvent) {
     e.preventDefault(); setPrReviewError(''); setPrReview(null)
     const number = Number(prNumber)
     if (!repoUrl.trim() || !Number.isInteger(number) || number < 1) { setPrReviewError('Enter a repository URL and a valid positive PR number.'); return }
     setPrReviewLoading(true)
     try {
-      const response = await fetch(API + '/assistant/review-pr', { method:'POST', headers:{'Content-Type':'application/json','X-GitHub-Token':githubToken,'X-Gemini-Api-Key':geminiApiKey}, body:JSON.stringify({repository_url:repoUrl.trim(), pr_number:number}) })
+      const response = await apiFetch(API + '/assistant/review-pr', { method:'POST', headers:{'Content-Type':'application/json','X-GitHub-Token':githubToken,'X-Gemini-Api-Key':geminiApiKey}, body:JSON.stringify({repository_url:repoUrl.trim(), pr_number:number}) })
       const data = await response.json()
       if (!response.ok) throw new Error(data.detail || 'Pull request review failed.')
       setPrReview(data)
@@ -78,7 +85,7 @@ export default function App() {
     if (!window.confirm('Create a new fix branch and follow-up pull request from this exact proposed one-file patch? No tests will be run and the new PR will require your review.')) return
     setApplyFixError(''); setAppliedFixPR(null); setApplyFixLoading(true)
     try {
-      const response = await fetch(API + '/assistant/apply-fix', { method:'POST', headers:{'Content-Type':'application/json','X-DevPilot-Action-Key':publishKey}, body:JSON.stringify({repository_url:repoUrl.trim(), pr_number:Number(prNumber), expected_head_sha:prReview.head_sha, fix_diff:prReview.fix_diff}) })
+      const response = await fetch(API + '/assistant/apply-fix', { method:'POST', headers:{'Content-Type':'application/json','X-GitHub-Token':githubToken,'X-Gemini-Api-Key':geminiApiKey}, body:JSON.stringify({repository_url:repoUrl.trim(), pr_number:Number(prNumber), expected_head_sha:prReview.head_sha, fix_diff:prReview.fix_diff}) })
       const data = await response.json()
       if (!response.ok) throw new Error(data.detail || 'Could not create the proposed fix pull request.')
       setAppliedFixPR(data)
