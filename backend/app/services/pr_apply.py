@@ -5,7 +5,6 @@ from urllib.parse import quote
 
 import httpx
 
-from app.core.config import settings
 from app.services.github import GITHUB_API, parse_github_url
 
 MAX_SOURCE_BYTES = 120_000
@@ -90,14 +89,14 @@ def apply_unified_diff(original_text: str, diff_text: str) -> tuple[str, str]:
     return path, updated
 
 
-async def apply_fix_as_pull_request(repository_url: str, pr_number: int, expected_head_sha: str, fix_diff: str) -> dict:
-    if not settings.github_token:
-        raise ValueError("GitHub fix application is not configured. Add a fine-grained GITHUB_TOKEN with Contents and Pull requests write access.")
+async def apply_fix_as_pull_request(repository_url: str, pr_number: int, expected_head_sha: str, fix_diff: str, github_token: str) -> dict:
+    if not github_token:
+        raise ValueError("Connect your GitHub token with Contents: write and Pull requests: write permissions to create a fix PR.")
     owner, name = parse_github_url(repository_url)
     repository = f"{owner}/{name}"
     headers = {
         "Accept": "application/vnd.github+json",
-        "Authorization": f"Bearer {settings.github_token}",
+        "Authorization": f"Bearer {github_token}",
         "X-GitHub-Api-Version": "2022-11-28",
         "User-Agent": "DevPilot-AI-Approved-Fix",
     }
