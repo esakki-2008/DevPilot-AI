@@ -26,3 +26,16 @@ def test_webhook_signature_verification_rejects_missing_or_invalid_secret():
     assert not verify_github_signature(b"{}", None, "secret")
     assert not verify_github_signature(b"{}", "sha256=bad", "secret")
     assert not verify_github_signature(b"{}", "sha256=anything", None)
+
+from app.main import app
+from fastapi.testclient import TestClient
+
+client = TestClient(app)
+
+
+def test_publish_review_requires_action_key():
+    response = client.post(
+        "/api/assistant/publish-review",
+        json={"repository_url": "https://github.com/example/project", "pr_number": 1},
+    )
+    assert response.status_code == 401
