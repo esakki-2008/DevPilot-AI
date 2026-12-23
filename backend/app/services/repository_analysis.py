@@ -1,4 +1,5 @@
 import asyncio
+import json
 import re
 from urllib.parse import quote
 
@@ -7,6 +8,8 @@ import httpx
 from app.services.github import GITHUB_API, SOURCE_EXTENSIONS, parse_github_url
 from app.services.ai import ask_gemini
 
+ANALYSIS_EXTENSIONS = SOURCE_EXTENSIONS + ('.toml', '.txt', '.lock', '.xml', '.ini', '.cfg')
+SPECIAL_CONFIG_FILES = {'dockerfile', 'makefile', 'procfile', 'justfile'}
 MAX_ANALYSIS_FILES = 80
 MAX_ANALYSIS_FILE_BYTES = 40_000
 MAX_TOTAL_BYTES = 600_000
@@ -54,7 +57,7 @@ async def analyze_repository(url: str, ref: str | None = None) -> dict:
             item for item in tree
             if item.get("type") == "blob"
             and item.get("size", 0) <= MAX_ANALYSIS_FILE_BYTES
-            and item.get("path", "").lower().endswith(SOURCE_EXTENSIONS)
+            and (item.get("path", "").lower().endswith(ANALYSIS_EXTENSIONS) or item.get("path", "").lower().rsplit("/", 1)[-1] in SPECIAL_CONFIG_FILES)
             and not any(part in SKIP_PARTS for part in item.get("path", "").split("/"))
         ]
         selected = source_entries[:MAX_ANALYSIS_FILES]
@@ -94,6 +97,36 @@ async def analyze_repository(url: str, ref: str | None = None) -> dict:
         findings.extend(_line_findings(path, content))
     lower_paths = [p.lower() for p in all_paths]
     manifests = [p for p in lower_paths if p.rsplit("/", 1)[-1] in {"package.json", "pyproject.toml", "requirements.txt", "pom.xml", "build.gradle", "go.mod", "cargo.toml", "composer.json"}]
+    dependency_inventory: list[dict] = []
+    api_signals: list[str] = []
+    database_signals: list[str] = []
+    auth_signals: list[str] = []
+    for path, content in contents:
+        base = path.rsplit("/", 1)[-1].lower()
+        if base == "package.json":
+            try:
+                manifest = json.loads(content)
+                for group in ("dependencies", "devDependencies"):
+                    for package, version in manifest.get(group, {}).items():
+                        dependency_inventory.append({"name": package, "version": str(version), "manifest": path, "group": group})
+            except (ValueError, AttributeError):
+                pass
+        elif base == "requirements.txt":
+            for line in content.splitlines():
+                item = line.strip()
+                if item and not item.startswith(("#", "-")):
+                    match = re.match(r"([A-Za-z0-9_.-]+)\\s*(?:==|~=|>=|<=|>|<)?\\s*([^;\\s]*)", item)
+                    if match:
+                        dependency_inventory.append({"name": match.group(1), "version": match.group(2) or "unspecified", "manifest": path, "group": "runtime"})
+        for pattern, label in ((r"(?i)@(?:app|router)\\.(?:get|post|put|patch|delete)", "Python route decorators"), (r"(?i)app\\.(?:get|post|put|patch|delete)\\s*\\(", "JavaScript route handlers"), (r"(?i)Map(?:Get|Post|Put|Delete)\\s*\\(", ".NET minimal API routes")):
+            if re.search(pattern, content):
+                api_signals.append(f"{label}: {path}")
+        for token in ("sqlalchemy", "psycopg", "sqlite", "mongoose", "prisma", "mongodb", "sequelize", "typeorm", "postgres"):
+            if token in content.lower():
+                database_signals.append(f"{token}: {path}")
+        for token in ("oauth", "jwt", "bcrypt", "argon2", "passlib", "passwordhash", "firebaseauth"):
+            if token in content.lower():
+                auth_signals.append(f"{token}: {path}")
     tests = [p for p in lower_paths if any(token in p for token in ("/test", "tests/", ".test.", ".spec."))]
     docs = any(p.rsplit("/", 1)[-1] in {"readme.md", "readme.rst", "readme.txt"} for p in lower_paths)
     ci = any(p.startswith(".github/workflows/") or p.startswith(".gitlab-ci") or p == "azure-pipelines.yml" for p in lower_paths)
@@ -112,7 +145,10 @@ async def analyze_repository(url: str, ref: str | None = None) -> dict:
     score = max(0, 100 - high * 18 - medium * 8 - min(info, 10) * 2)
     categories = {
         "architecture": {"signals": [p for p in paths if p.rsplit("/", 1)[-1] in {"main.py", "app.py", "index.ts", "index.js", "main.ts", "main.tsx"}][:20], "note": "Entry-point files are heuristic architecture signals, not a verified dependency graph."},
-        "dependencies": {"manifests": manifests[:30]},
+        "dependencies": {"manifests": manifests[:30], "inventory": dependency_inventory[:100]},
+        "api": {"route_signals": list(dict.fromkeys(api_signals))[:40]},
+        "database": {"technology_signals": list(dict.fromkeys(database_signals))[:40]},
+        "authentication": {"technology_signals": list(dict.fromkeys(auth_signals))[:40]},
         "testing": {"test_paths": tests[:30]},
         "documentation": {"readme_detected": docs},
         "deployment": {"ci_detected": ci, "deployment_files": [p for p in lower_paths if any(x in p for x in ("dockerfile", "render.yaml", "vercel.json", "netlify.toml", "fly.toml"))][:20]},
