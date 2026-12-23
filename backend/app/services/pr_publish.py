@@ -13,7 +13,7 @@ def diff_new_side_lines(patch: str) -> set[int]:
     in_hunk = False
     for line in patch.splitlines():
         if line.startswith("@@"):
-            match = re.search(r"\\+(\\d+)(?:,\\d+)?", line)
+            match = re.search(r"\+(\d+)(?:,\d+)?", line)
             if not match:
                 in_hunk = False
                 continue
