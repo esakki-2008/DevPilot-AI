@@ -63,7 +63,7 @@ async def inspect_repository(url: str) -> dict:
                 stripped = line.strip()
                 if "TODO" in stripped or "FIXME" in stripped:
                     findings.append({"severity":"info","title":"Unresolved code marker","detail":stripped[:220],"file":path,"line":line_no})
-                credential = re.search(r"(?i)(api[_-]?key|secret|password|token)\\s*[:=]\\s*['\\"]?[A-Za-z0-9_\\-]{16,}", stripped)
+                credential = re.search(r"(?i)(api[_-]?key|secret|password|token)\s*[:=]\s*['\\"]?[A-Za-z0-9_\-]{16,}", stripped)
                 if credential and not path.endswith(".example"):
                     findings.append({"severity":"high","title":"Possible hardcoded credential","detail":"A credential-like assignment was detected. Verify and rotate any exposed secret.","file":path,"line":line_no})
                 if len(findings) >= 60: break
