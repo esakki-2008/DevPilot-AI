@@ -78,7 +78,7 @@ The response includes `proposal`, `file_path`, `status: proposal_only`, and `req
 1. Push this branch to GitHub and open the repository in Render.
 2. Choose **New + → Blueprint** and select this repository.
 3. Review the two services from `render.yaml` (FastAPI API + static frontend) and apply the blueprint.
-4. Add `GEMINI_API_KEY` to the API service environment if you want AI features enabled. The key is optional; without it, repository inspection still works.
+4. Deploy the API and frontend, then each user enters their own Gemini and GitHub keys in the dashboard. Do not configure shared provider keys.
 5. If you change the frontend's public URL, update `CORS_ORIGINS` on the API service to the exact HTTPS origin and redeploy.
 
 Free web services may spin down when idle; the first request after inactivity can take longer. Render availability and free-tier limits are controlled by Render.
@@ -115,7 +115,7 @@ The dashboard's **Full codebase analysis** action calls `POST /api/repositories/
 - A transparent heuristic health score and severity counts.
 - File/line evidence for selected risky patterns and TODO/FIXME markers.
 - Architecture entry-point signals, dependency manifests, test paths, README presence, CI and deployment-file signals.
-- An optional Gemini engineering review when `GEMINI_API_KEY` is configured on the backend. The prompt treats repository content as untrusted evidence and asks the model to cite paths and separate observations from hypotheses.
+- An optional Gemini engineering review when the current user supplies a Gemini key in the dashboard. The prompt treats repository content as untrusted evidence and asks the model to cite paths and separate observations from hypotheses.
 
 The score is a prioritization heuristic, not a certified quality or security rating. This feature does not resolve transitive dependencies, run static-analysis engines, execute tests, validate runtime behavior, or prove deployment readiness. The API reports when its file coverage is truncated. Public repositories only; private GitHub App access is not implemented.
 
@@ -140,27 +140,13 @@ Safety and coverage boundaries:
 - GitHub App installation, authenticated private-repository support, durable webhook processing, and a separately confirmed patch-application flow remain future work.
 
 
-## GitHub PR automation setup (v0.5.0 preview)
+## BYOK GitHub PR workflow
 
-### Publish inline review comments manually
+1. Enter your own Gemini API key and GitHub fine-grained token in the dashboard's API connections panel.
+2. Use a GitHub token with Metadata: read and Pull requests: read for inspection and PR review. Add Pull requests: write to publish COMMENT reviews. Add Contents: write only if you want to create a proposed fix branch and follow-up PR.
+3. Enter a repository URL and open PR number, then run the AI review.
+4. Publishing re-runs the review, checks that the PR head has not changed, and posts a COMMENT review only. It never approves or merges.
+5. Creating a fix branch requires explicit browser confirmation, exact patch-context validation and a follow-up PR. Tests are not executed.
 
-1. Configure the backend-only `GITHUB_TOKEN` with fine-grained permissions for each repository you want to review: **Metadata: read**, **Pull requests: read/write**, and **Contents: read/write** for approved patch branches. Grant access only to repositories you intend DevPilot to review.
-2. Set a long random `GITHUB_PUBLISH_KEY` on the backend. This is a shared admin gate for the current single-workspace preview, not multi-user authentication.
-3. Set `GEMINI_API_KEY` on the backend.
-4. In the dashboard, inspect the repository, enter a PR number, and run the review.
-5. Enter the publish action key and explicitly choose **Publish review comments to GitHub**. DevPilot re-runs the review, checks that the PR head has not changed, validates each finding line against the current diff, and posts a GitHub `COMMENT` review. It never approves or merges.
-6. To apply the suggested one-file patch, use **Create fix branch + PR**. DevPilot checks the PR head SHA and exact patch context, creates a new branch from the reviewed PR head, commits only the changed file, and opens a follow-up PR targeting the original PR branch. This requires Contents read/write and Pull requests read/write. It does not run tests or merge.
+The webhook endpoint only verifies signed deliveries in BYOK mode. Automatic webhook reviews are disabled because a shared webhook cannot safely select a specific user's credentials.
 
-### Configure automatic PR review
-
-1. Set `GITHUB_WEBHOOK_SECRET` on the backend to a long random secret.
-2. In GitHub repository **Settings → Webhooks**, add `https://YOUR-API-HOST/api/webhooks/github`.
-3. Choose **application/json**, enter the same webhook secret, and subscribe only to **Pull requests**.
-4. Keep `AUTO_REVIEW_ON_WEBHOOK=false` initially and send a test event. Confirm GitHub receives HTTP 202 and the endpoint rejects invalid signatures.
-5. Only after validating the setup, set `AUTO_REVIEW_ON_WEBHOOK=true`. Supported actions are opened, reopened, and synchronize. The webhook posts a non-approval COMMENT review.
-
-Webhook signature verification is retained, but automatic processing is intentionally disabled in BYOK mode until per-user webhook subscriptions and durable job ownership exist.
-
-### Not yet a complete SaaS
-
-No real payment checkout, subscription state, per-user quotas, user authentication, team billing, encrypted credential vault, or production account isolation is implemented. Do not advertise paid plans as active until those systems and webhook-backed entitlement checks are implemented and tested. Render deployment also requires connecting the repository and adding the secrets above in the Render dashboard.
