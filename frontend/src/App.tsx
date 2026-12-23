@@ -26,7 +26,7 @@ export default function App() {
   const [copyError, setCopyError] = useState('')\n  const [selectedRepoFile, setSelectedRepoFile] = useState('')\n  const [fileLoading, setFileLoading] = useState(false)
 
   async function inspectRepo(e: FormEvent) {
-    e.preventDefault(); setError(''); setReport(null)
+    e.preventDefault(); setError(''); setReport(null); setSelectedRepoFile('')
     if (!repoUrl.trim()) { setError('Paste a GitHub repository URL to get started.'); return }
     setLoading(true)
     try {
