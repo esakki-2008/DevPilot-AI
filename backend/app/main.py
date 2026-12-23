@@ -7,7 +7,7 @@ from app.api.assistant import router as assistant_router
 from app.api.webhooks import router as webhooks_router
 
 app = FastAPI(title=settings.app_name, version="0.5.0", description="Repository intelligence and safe engineering workflows.")
-app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=False, allow_methods=["GET", "POST", "OPTIONS"], allow_headers=["Authorization", "Content-Type", "X-Hub-Signature-256", "X-GitHub-Event"])
+app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=False, allow_methods=["GET", "POST", "OPTIONS"], allow_headers=["Authorization", "Content-Type", "X-Hub-Signature-256", "X-GitHub-Event", "X-Gemini-Api-Key", "X-GitHub-Token"])
 app.include_router(health_router, prefix=settings.api_prefix)
 app.include_router(repositories_router, prefix=settings.api_prefix)
 app.include_router(assistant_router, prefix=settings.api_prefix)
