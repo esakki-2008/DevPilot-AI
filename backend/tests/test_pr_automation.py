@@ -52,16 +52,36 @@ from app.services.pr_apply import apply_unified_diff, parse_single_file_patch
 
 
 def test_apply_unified_diff_changes_exact_matching_lines():
-    original = "def greet():\n    return 'hello'\n"
-    patch = "diff --git a/app.py b/app.py\n--- a/app.py\n+++ b/app.py\n@@ -1,2 +1,2 @@\n def greet():\n-    return 'hello'\n+    return 'hello world'\n"
+    original = """def greet():
+    return 'hello'
+"""
+    patch = """diff --git a/app.py b/app.py
+--- a/app.py
++++ b/app.py
+@@ -1,2 +1,2 @@
+ def greet():
+-    return 'hello'
++    return 'hello world'
+"""
     path, updated = apply_unified_diff(original, patch)
     assert path == "app.py"
-    assert updated == "def greet():\n    return 'hello world'\n"
+    assert updated == """def greet():
+    return 'hello world'
+"""
 
 
 def test_apply_unified_diff_rejects_context_mismatch():
-    original = "line one\nline two\n"
-    patch = "diff --git a/app.py b/app.py\n--- a/app.py\n+++ b/app.py\n@@ -1,2 +1,2 @@\n line one\n-line three\n+line changed\n"
+    original = """line one
+line two
+"""
+    patch = """diff --git a/app.py b/app.py
+--- a/app.py
++++ b/app.py
+@@ -1,2 +1,2 @@
+ line one
+-line three
++line changed
+"""
     try:
         apply_unified_diff(original, patch)
     except ValueError as exc:
@@ -71,7 +91,19 @@ def test_apply_unified_diff_rejects_context_mismatch():
 
 
 def test_parse_single_file_patch_rejects_multiple_files():
-    patch = "diff --git a/a.py b/a.py\n--- a/a.py\n+++ b/a.py\n@@ -1 +1 @@\n-a\n+b\ndiff --git a/b.py b/b.py\n--- a/b.py\n+++ b/b.py\n@@ -1 +1 @@\n-c\n+d\n"
+    patch = """diff --git a/a.py b/a.py
+--- a/a.py
++++ b/a.py
+@@ -1 +1 @@
+-a
++b
+diff --git a/b.py b/b.py
+--- a/b.py
++++ b/b.py
+@@ -1 +1 @@
+-c
++d
+"""
     try:
         parse_single_file_patch(patch)
     except ValueError as exc:
