@@ -7,6 +7,7 @@ An AI-assisted software engineering workspace for repository intelligence, safer
 ### Available now
 - Responsive React + TypeScript engineering dashboard.
 - FastAPI backend with health endpoint and interactive OpenAPI docs.
+- Optional Gemini-powered code Q&A endpoint and dashboard panel (requires your own API key; free-tier quotas and provider terms apply).
 - Public GitHub repository inspection: repository metadata, default branch, star count, language statistics, and a bounded source-file scan.
 - Basic static signals for TODO/FIXME markers and possible hardcoded credential assignments.
 - GitHub Actions CI workflow for backend tests and frontend production build.
@@ -49,6 +50,8 @@ npm run dev
 Open http://localhost:5173. On Windows PowerShell, copy the environment file with `Copy-Item .env.example .env`.
 
 Set `VITE_API_URL` if the backend is hosted somewhere other than `http://127.0.0.1:8000/api`.
+
+For AI assistance, add your Gemini API key to `backend/.env` as `GEMINI_API_KEY=...`. Create/manage keys in Google AI Studio. The key is used only by the backend and must never be added to frontend variables or committed to Git.
 
 ## Security and limitations
 
