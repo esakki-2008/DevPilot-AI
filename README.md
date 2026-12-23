@@ -102,3 +102,14 @@ To be decided.
 
 ## Whole-repository file discovery (incremental)
 Repository inspection now returns a bounded inventory of up to 500 supported source/configuration files, in addition to the existing 80-file heuristic scan. Users can select a discovered file and load its contents into the proposal workflow through `POST /api/repositories/file`. This endpoint is read-only, accepts only relative supported source paths, rejects traversal attempts, and limits proposal file content to 16 KB. Large/binary files and files beyond the listing cap are excluded; this is an incremental codebase-ingestion step, not yet a full AI audit.
+
+
+## Whole-repository analysis (preview)
+
+The dashboard's **Full codebase analysis** action calls `POST /api/repositories/analyze`. It builds a bounded read-only inventory, inspects up to 80 supported source/configuration files (maximum 40 KB per file and 600 KB total), and reports:
+- A transparent heuristic health score and severity counts.
+- File/line evidence for selected risky patterns and TODO/FIXME markers.
+- Architecture entry-point signals, dependency manifests, test paths, README presence, CI and deployment-file signals.
+- An optional Gemini engineering review when `GEMINI_API_KEY` is configured on the backend. The prompt treats repository content as untrusted evidence and asks the model to cite paths and separate observations from hypotheses.
+
+The score is a prioritization heuristic, not a certified quality or security rating. This feature does not resolve transitive dependencies, run static-analysis engines, execute tests, validate runtime behavior, or prove deployment readiness. The API reports when its file coverage is truncated. Public repositories only; private GitHub App access is not implemented.
