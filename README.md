@@ -7,7 +7,7 @@ An AI-assisted software engineering workspace for repository intelligence, safer
 ### Available now
 - Responsive React + TypeScript engineering dashboard.
 - FastAPI backend with health endpoint and interactive OpenAPI docs.
-- Optional Gemini-powered code Q&A endpoint and dashboard panel (requires your own API key; free-tier quotas and provider terms apply).
+- Gemini-powered code Q&A, code proposals, repository AI analysis and PR review use each user's own Gemini API key (BYOK).
 - Public GitHub repository inspection: repository metadata, default branch, star count, language statistics, and a bounded source-file scan.
 - Basic static signals for TODO/FIXME markers and possible hardcoded credential assignments.
 - **AI code-change proposal panel** in the dashboard, backed by `POST /api/assistant/propose-change`. Submit a task, target file path, and current file contents to receive a proposed rationale, unified diff, suggested tests, and risks for human review.
@@ -17,7 +17,7 @@ An AI-assisted software engineering workspace for repository intelligence, safer
 - Signed GitHub `pull_request` webhook endpoint for `opened`, `reopened`, and `synchronize` events. Automatic publishing is disabled by default.
 
 ### Still outstanding
-GitHub App installation and managed per-user repository permissions (private PR review currently uses a server-side fine-grained token), user accounts and per-user authorization, persistent usage metering, paid subscriptions, team workspaces, isolated test execution. The webhook is an MVP integration without a durable job queue or persistent delivery ledger. Publishing creates a COMMENT review only; it never approves or merges.
+User accounts, server-side encrypted credential vault, OAuth-based GitHub connection, persistent usage metering, paid subscriptions, team workspaces, durable per-user webhooks and isolated test execution. The webhook is an MVP integration without a durable job queue or persistent delivery ledger. Publishing creates a COMMENT review only; it never approves or merges.
 
 ## Architecture
 
@@ -55,9 +55,9 @@ Open http://localhost:5173. On Windows PowerShell, copy the environment file wit
 
 Set `VITE_API_URL` if the backend is hosted somewhere other than `http://127.0.0.1:8000/api`.
 
-For AI assistance and code proposals, add your Gemini API key to `backend/.env` as `GEMINI_API_KEY=...`. Create/manage keys in Google AI Studio. The key is used only by the backend and must never be added to frontend variables or committed to Git.
+## Bring Your Own Keys (BYOK)\n\nEach user supplies their own Gemini API key and GitHub fine-grained personal access token in the dashboard's API connections panel. The frontend keeps both only in page memory and sends them to the backend in request headers over HTTPS; the backend does not persist them. Refreshing or closing the page clears them. Never use this feature over plain HTTP on a public network, never paste keys into chat, and never commit keys. Gemini keys are sent only to Google's Gemini API by the backend. GitHub tokens are sent only to GitHub API endpoints by the backend.\n\nGemini: use a Google AI Studio key with Gemini API access. GitHub: use a fine-grained token scoped only to intended repositories, with Metadata read and Pull requests read; add Contents read/write only if you want DevPilot to create a proposed fix branch and follow-up PR. Publishing a review requires Pull requests write. Do not grant broader permissions than needed.\n\nThis first BYOK implementation is session-only. User accounts, encrypted persistent credential storage, OAuth-based GitHub connection and per-user entitlements are not yet implemented.
 
-For GitHub review publishing, configure `GITHUB_TOKEN` (fine-grained token with repository Metadata read and Pull requests read/write), `GITHUB_PUBLISH_KEY` (a long random admin-only key entered in the dashboard only when publishing), and `GITHUB_WEBHOOK_SECRET` (a separate random webhook secret). Never expose the GitHub token in the frontend. Keep `AUTO_REVIEW_ON_WEBHOOK=false` until you have verified the webhook and token permissions.
+GitHub webhook signature verification remains configurable with `GITHUB_WEBHOOK_SECRET`. Automatic webhook review is disabled in BYOK mode because a shared webhook cannot safely select an individual user's credentials. Manual reviews use the credentials entered by the user in the dashboard.
 
 ### Propose a code change
 
@@ -85,7 +85,7 @@ Free web services may spin down when idle; the first request after inactivity ca
 
 ## Security and limitations
 
-- The current scanner only inspects public GitHub repositories and never writes to them.
+- Public repository scanning is read-only. Authenticated private repository reads use the GitHub token supplied with the current request.
 - The scan is intentionally bounded (up to 80 selected source/config files; individual files up to 120 KB). It is a lightweight heuristic, not a complete security audit; findings can be false positives or missed issues.
 - Do not paste secrets into the repository URL or commit local environment files.
 - Repository code is not executed. Any future test runner must use isolated, resource-limited sandboxes.
@@ -159,8 +159,8 @@ Safety and coverage boundaries:
 4. Keep `AUTO_REVIEW_ON_WEBHOOK=false` initially and send a test event. Confirm GitHub receives HTTP 202 and the endpoint rejects invalid signatures.
 5. Only after validating the setup, set `AUTO_REVIEW_ON_WEBHOOK=true`. Supported actions are opened, reopened, and synchronize. The webhook posts a non-approval COMMENT review.
 
-The webhook acknowledges valid deliveries and schedules review work using FastAPI in-process background tasks. This is not a durable queue: work can be lost on process restart, and there is no persistent delivery deduplication or retry dashboard. Add a durable queue and delivery ledger before relying on it commercially.
+Webhook signature verification is retained, but automatic processing is intentionally disabled in BYOK mode until per-user webhook subscriptions and durable job ownership exist.
 
 ### Not yet a complete SaaS
 
-No real payment checkout, subscription state, per-user quotas, user authentication, team billing, or production account isolation is implemented. Do not advertise paid plans as active until those systems and webhook-backed entitlement checks are implemented and tested. Render deployment also requires connecting the repository and adding the secrets above in the Render dashboard.
+No real payment checkout, subscription state, per-user quotas, user authentication, team billing, encrypted credential vault, or production account isolation is implemented. Do not advertise paid plans as active until those systems and webhook-backed entitlement checks are implemented and tested. Render deployment also requires connecting the repository and adding the secrets above in the Render dashboard.
