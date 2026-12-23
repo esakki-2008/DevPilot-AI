@@ -34,9 +34,11 @@ def validate_repo_path(path: str) -> str:
         raise ValueError("This file type is not supported for source inspection.")
     return candidate
 
-async def inspect_repository(url: str) -> dict:
+async def inspect_repository(url: str, github_token: str | None = None) -> dict:
     owner, name = parse_github_url(url)
     headers = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
+    if github_token:
+        headers["Authorization"] = f"Bearer {github_token}"
     async with httpx.AsyncClient(timeout=15.0, headers=headers, follow_redirects=True) as client:
         response = await client.get(f"{GITHUB_API}/repos/{owner}/{name}")
         if response.status_code == 404:
@@ -44,7 +46,7 @@ async def inspect_repository(url: str) -> dict:
         response.raise_for_status()
         repo = response.json()
         if repo.get("private"):
-            raise ValueError("Private repositories require a GitHub App connection, which is not configured yet.")
+            raise ValueError("Private repository access requires your connected GitHub token.")
         branch = repo.get("default_branch", "main")
         tree_response = await client.get(f"{GITHUB_API}/repos/{owner}/{name}/git/trees/{quote(branch, safe='') }?recursive=1")
         tree_response.raise_for_status()
@@ -72,10 +74,12 @@ async def inspect_repository(url: str) -> dict:
         languages = langs_response.json() if langs_response.status_code == 200 else {}
         return {"full_name":repo.get("full_name",f"{owner}/{name}"),"description":repo.get("description"),"default_branch":branch,"stars":repo.get("stargazers_count",0),"language":repo.get("language"),"files_scanned":len(selected),"findings":findings,"languages":languages,"files":[{"path":item["path"],"size":item.get("size",0)} for item in supported[:500]],"file_list_truncated":len(supported)>500 or bool(tree_payload.get("truncated"))}
 
-async def fetch_repository_file(url: str, path: str, ref: str | None = None) -> dict:
+async def fetch_repository_file(url: str, path: str, ref: str | None = None, github_token: str | None = None) -> dict:
     owner, name = parse_github_url(url)
     safe_path = validate_repo_path(path)
     headers = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
+    if github_token:
+        headers["Authorization"] = f"Bearer {github_token}"
     encoded_path = quote(safe_path, safe="/")
     async with httpx.AsyncClient(timeout=15.0, headers=headers, follow_redirects=True) as client:
         response = await client.get(f"{GITHUB_API}/repos/{owner}/{name}/contents/{encoded_path}", params={"ref": ref} if ref else {})
