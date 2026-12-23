@@ -2,7 +2,7 @@
 
 An AI-assisted software engineering workspace for repository intelligence, safer code changes, and human-reviewed delivery.
 
-## Current release: v0.5.0 — GitHub PR automation preview
+## Current release: v0.6.0 — BYOK integration preview
 
 ### Available now
 - Responsive React + TypeScript engineering dashboard.
@@ -97,7 +97,7 @@ Free web services may spin down when idle; the first request after inactivity ca
 - Repository code is not executed. Any future test runner must use isolated, resource-limited sandboxes.
 - AI-generated proposals can be incorrect or unsafe. Inspect every diff and run appropriate tests before adopting it.
 - GitHub write actions and pull requests will require explicit user approval and least-privilege permissions.
-- GitHub's unauthenticated API rate limits apply to public repository scans.
+- GitHub's unauthenticated API rate limits apply to public repository scans when no token is supplied.
 
 ## Roadmap
 
@@ -138,12 +138,12 @@ The analysis inventory also extracts direct dependencies from supported `package
 5. Inspect and copy the proposed patch manually. Nothing is applied automatically.
 
 Safety and coverage boundaries:
-- Open PRs in repositories accessible to the user's request-scoped GitHub token are supported for PR review. Public repository scanning remains public-only. Fork-origin PR diffs may be reviewed as untrusted input; no code is executed.
+- Open PRs in repositories accessible to the user's request-scoped GitHub token are supported for PR review, including private PRs when the token has access. Full-codebase scanning remains public-only. Fork-origin PR diffs may be reviewed as untrusted input; no code is executed.
 - Reviews are bounded to 20 changed files and 45,000 diff characters; files without text patches may be skipped. The response reports truncation.
 - PR titles, descriptions, paths, and diffs are treated as untrusted data in the model prompt. Findings are validated against the fetched changed-file list.
 - AI findings and patches may be wrong. Review every item and run tests yourself before adopting a patch.
 - This preview does not write to branches, execute tests, approve PRs, or merge PRs. A separate protected action can publish a COMMENT review.
-- GitHub App installation, authenticated private-repository support, durable webhook processing, and a separately confirmed patch-application flow remain future work.
+- GitHub App installation, durable per-user webhook processing, and a separately confirmed patch-application flow remain future work. Private PR review is supported through the request-scoped GitHub token; private full-codebase scanning is not.
 
 
 ## BYOK GitHub PR workflow
