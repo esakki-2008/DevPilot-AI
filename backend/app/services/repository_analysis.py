@@ -37,9 +37,11 @@ def _line_findings(path: str, content: str) -> list[dict]:
                 break
     return findings
 
-async def analyze_repository(url: str, ref: str | None = None) -> dict:
+async def analyze_repository(url: str, ref: str | None = None, github_token: str | None = None, gemini_api_key: str | None = None) -> dict:
     owner, name = parse_github_url(url)
     headers = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
+    if github_token:
+        headers["Authorization"] = f"Bearer {github_token}"
     async with httpx.AsyncClient(timeout=18.0, headers=headers, follow_redirects=True) as client:
         repo_response = await client.get(f"{GITHUB_API}/repos/{owner}/{name}")
         if repo_response.status_code == 404:
