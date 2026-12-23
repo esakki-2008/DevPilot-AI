@@ -2,7 +2,7 @@
 
 An AI-assisted software engineering workspace for repository intelligence, safer code changes, and human-reviewed delivery.
 
-## Current release: foundation (v0.2.0)
+## Current release: foundation (v0.3.0)
 
 ### Available now
 - Responsive React + TypeScript engineering dashboard.
