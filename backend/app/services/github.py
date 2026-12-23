@@ -84,7 +84,7 @@ async def fetch_repository_file(url: str, path: str, ref: str | None = None, git
     async with httpx.AsyncClient(timeout=15.0, headers=headers, follow_redirects=True) as client:
         response = await client.get(f"{GITHUB_API}/repos/{owner}/{name}/contents/{encoded_path}", params={"ref": ref} if ref else {})
         if response.status_code == 404:
-            raise ValueError("The selected file was not found in this public repository.")
+            raise ValueError("The selected file was not found or is not accessible with this GitHub token.")
         response.raise_for_status()
         payload = response.json()
         if payload.get("type") != "file" or payload.get("size", MAX_PROPOSAL_BYTES + 1) > MAX_PROPOSAL_BYTES:
