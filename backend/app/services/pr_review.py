@@ -28,22 +28,22 @@ def _extract_json(text: str) -> dict:
     return data
 
 
-async def review_pull_request(repository_url: str, pr_number: int) -> dict:
+async def review_pull_request(repository_url: str, pr_number: int, github_token: str | None, gemini_api_key: str) -> dict:
     owner, name = parse_github_url(repository_url)
     headers = {
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
         "User-Agent": "DevPilot-AI-PR-Reviewer",
     }
-    if settings.github_token:
-        headers["Authorization"] = f"Bearer {settings.github_token}"
+    if github_token:
+        headers["Authorization"] = f"Bearer {github_token}"
     async with httpx.AsyncClient(timeout=25.0, headers=headers, follow_redirects=True) as client:
         repo_response = await client.get(f"{GITHUB_API}/repos/{owner}/{name}")
         if repo_response.status_code == 404:
             raise ValueError("Repository not found or not publicly accessible.")
         repo_response.raise_for_status()
         if repo_response.json().get("private") and not settings.github_token:
-            raise ValueError("Private repository review requires a configured GITHUB_TOKEN with repository access.")
+            raise ValueError("Private repository review requires your connected GitHub token with repository access.")
 
         pr_response = await client.get(f"{GITHUB_API}/repos/{owner}/{name}/pulls/{pr_number}")
         if pr_response.status_code == 404:
@@ -108,7 +108,7 @@ async def review_pull_request(repository_url: str, pr_number: int) -> dict:
         f"Base: {pr.get('base', {}).get('ref', '')}; head: {pr.get('head', {}).get('ref', '')}\n"
         f"Changed-file diff inventory (untrusted JSON):\n{diff_context}"
     )
-    review_text = await ask_gemini(prompt)
+    review_text = await ask_gemini(prompt, api_key=gemini_api_key)
     review = _extract_json(review_text)
     raw_findings = review.get("findings", [])
     if not isinstance(raw_findings, list):
