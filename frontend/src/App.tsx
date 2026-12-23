@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { Activity, ArrowUpRight, Bot, Check, ChevronDown, CircleHelp, Code2, Command, GitBranch, Github, LayoutDashboard, LoaderCircle, LockKeyhole, Search, ShieldCheck, Sparkles, Terminal, Zap, AlertTriangle, Info, ExternalLink } from 'lucide-react'
+import { Activity, ArrowUpRight, Bot, Check, ChevronDown, CircleHelp, Code2, Command, Copy, GitBranch, Github, LayoutDashboard, LoaderCircle, LockKeyhole, Search, ShieldCheck, Sparkles, Terminal, Zap, AlertTriangle, Info, ExternalLink } from 'lucide-react'
 
 type Finding = { severity: string; title: string; detail: string; file: string; line?: number }
 type Report = { full_name: string; description: string | null; default_branch: string; stars: number; language: string | null; files_scanned: number; findings: Finding[]; languages: Record<string, number> }
@@ -22,6 +22,8 @@ export default function App() {
   const [changeProposal, setChangeProposal] = useState('')
   const [changeError, setChangeError] = useState('')
   const [changeLoading, setChangeLoading] = useState(false)
+  const [proposalCopied, setProposalCopied] = useState(false)
+  const [copyError, setCopyError] = useState('')
 
   async function inspectRepo(e: FormEvent) {
     e.preventDefault(); setError(''); setReport(null)
@@ -56,6 +58,13 @@ export default function App() {
       setChangeProposal(data.proposal)
     } catch (err) { setChangeError(err instanceof Error ? err.message : 'Could not reach the proposal service.') }
     finally { setChangeLoading(false) }
+  }
+  async function copyProposal() {
+    try {
+      await navigator.clipboard.writeText(changeProposal)
+      setProposalCopied(true); setCopyError('')
+      window.setTimeout(() => setProposalCopied(false), 2200)
+    } catch { setCopyError('Clipboard access was blocked. Select and copy the proposal text manually.') }
   }
   const high = report?.findings.filter(f => f.severity === 'high').length ?? 0
   const info = report?.findings.filter(f => f.severity === 'info').length ?? 0
@@ -95,7 +104,7 @@ export default function App() {
             <button className="primary-btn" disabled={changeLoading || changeCode.length===0}>{changeLoading?<><LoaderCircle className="spin" size={16}/> Drafting proposal</>:<>Generate change proposal <GitBranch size={15}/></>}</button>
           </form>
           {changeError&&<div className="error-message"><AlertTriangle size={15}/>{changeError}</div>}
-          {changeProposal&&<div className="ai-answer"><div><ShieldCheck size={15}/> PROPOSAL · REVIEW BEFORE USE</div><p>{changeProposal}</p></div>}
+          {changeProposal&&<div className="ai-answer proposal-result">  <div className="proposal-result-head"><span><ShieldCheck size={15}/> PROPOSAL · REVIEW BEFORE USE</span><button type="button" className="copy-proposal-btn" onClick={copyProposal}><Copy size={13}/>{proposalCopied ? "Copied" : "Copy proposal"}</button></div>  <p>{changeProposal}</p></div>{copyError&&<div className="error-message">{copyError}</div>}}
           <div className="connect-foot"><LockKeyhole size={13}/> Proposal only · No files changed · No code executed · Human approval required</div>
         </section>
         <section className="metrics-grid"><Metric icon={<Github size={17}/>} label="Repositories" value={report?'01':'—'} note={report?'1 inspected':'Connect your first repo'}/><Metric icon={<ShieldCheck size={17}/>} label="Security flags" value={report?String(high):'—'} note={report?'Possible credential patterns':'Awaiting repository scan'} tone={high?'warning':''}/><Metric icon={<Code2 size={17}/>} label="Files inspected" value={report?String(report.files_scanned):'—'} note={report?'Static source scan':'No scan performed yet'}/><Metric icon={<Zap size={17}/>} label="Code markers" value={report?String(info):'—'} note={report?'TODOs and FIXMEs':'Awaiting repository scan'}/></section>
