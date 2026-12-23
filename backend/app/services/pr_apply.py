@@ -156,7 +156,7 @@ async def apply_fix_as_pull_request(repository_url: str, pr_number: int, expecte
             },
         )
         update_response.raise_for_status()
-        base_branch = pr.get("base", {}).get("ref")
+        base_branch = pr.get("head", {}).get("ref")
         followup = await client.post(
             f"{GITHUB_API}/repos/{repository}/pulls",
             json={
