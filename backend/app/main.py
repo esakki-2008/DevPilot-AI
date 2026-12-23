@@ -6,7 +6,7 @@ from app.api.repositories import router as repositories_router
 from app.api.assistant import router as assistant_router
 
 app = FastAPI(title=settings.app_name, version="0.3.0", description="Repository intelligence and safe engineering workflows.")
-app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"], allow_credentials=True, allow_methods=["GET", "POST", "OPTIONS"], allow_headers=["Authorization", "Content-Type"])
+app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=False, allow_methods=["GET", "POST", "OPTIONS"], allow_headers=["Authorization", "Content-Type"])
 app.include_router(health_router, prefix=settings.api_prefix)
 app.include_router(repositories_router, prefix=settings.api_prefix)
 app.include_router(assistant_router, prefix=settings.api_prefix)
