@@ -2,7 +2,7 @@
 
 An AI-assisted software engineering workspace for repository intelligence, safer code changes, and human-reviewed delivery.
 
-## Current release: foundation (v0.4.0) + AI pull request review preview
+## Current release: v0.5.0 — GitHub PR automation preview
 
 ### Available now
 - Responsive React + TypeScript engineering dashboard.
@@ -11,7 +11,7 @@ An AI-assisted software engineering workspace for repository intelligence, safer
 - Public GitHub repository inspection: repository metadata, default branch, star count, language statistics, and a bounded source-file scan.
 - Basic static signals for TODO/FIXME markers and possible hardcoded credential assignments.
 - **AI code-change proposal panel** in the dashboard, backed by `POST /api/assistant/propose-change`. Submit a task, target file path, and current file contents to receive a proposed rationale, unified diff, suggested tests, and risks for human review.\n- **AI Pull Request Reviewer + Auto-Fix preview** at `POST /api/assistant/review-pr`. Submit the public repository URL already entered in the dashboard and an open PR number to review up to 20 changed files, receive evidence-backed findings, suggested regression tests, and an optional unified fix proposal.
-- GitHub Actions CI workflow for backend tests and frontend production build.
+- GitHub Actions CI workflow for backend tests and frontend production build.\n- Explicit, protected GitHub PR review publishing: a separate user action re-runs the review and posts a `COMMENT` review with inline findings only when the finding line is present in the current diff.\n- Signed GitHub `pull_request` webhook endpoint for `opened`, `reopened`, and `synchronize` events. Automatic publishing is disabled by default.
 
 ### Not implemented yet
 Private-repository installation, automatic PR webhooks, automatic patch application, isolated test execution, posting inline review comments, user accounts, billing, and team workspaces. The PR reviewer returns findings and a proposed patch only; it does not edit files, execute code, post comments, commit, or write to GitHub.
@@ -52,7 +52,7 @@ Open http://localhost:5173. On Windows PowerShell, copy the environment file wit
 
 Set `VITE_API_URL` if the backend is hosted somewhere other than `http://127.0.0.1:8000/api`.
 
-For AI assistance and code proposals, add your Gemini API key to `backend/.env` as `GEMINI_API_KEY=...`. Create/manage keys in Google AI Studio. The key is used only by the backend and must never be added to frontend variables or committed to Git.
+For AI assistance and code proposals, add your Gemini API key to `backend/.env` as `GEMINI_API_KEY=...`. Create/manage keys in Google AI Studio. The key is used only by the backend and must never be added to frontend variables or committed to Git.\n\nFor GitHub review publishing, configure `GITHUB_TOKEN` (fine-grained token with repository Metadata read and Pull requests read/write), `GITHUB_PUBLISH_KEY` (a long random admin-only key entered in the dashboard only when publishing), and `GITHUB_WEBHOOK_SECRET` (a separate random webhook secret). Never expose the GitHub token in the frontend. Keep `AUTO_REVIEW_ON_WEBHOOK=false` until you have verified the webhook and token permissions.
 
 ### Propose a code change
 
@@ -133,3 +133,28 @@ Safety and coverage boundaries:
 - AI findings and patches may be wrong. Review every item and run tests yourself before adopting a patch.
 - This preview does not post GitHub review comments, write to branches, execute tests, approve PRs, or merge PRs.
 - A production GitHub App/webhook integration, authenticated private-repository support, inline comments, and a separately confirmed patch-application flow remain future work.
+
+
+## GitHub PR automation setup (v0.5.0 preview)
+
+### Publish inline review comments manually
+
+1. Configure the backend-only `GITHUB_TOKEN` with fine-grained permissions for the target public repository: **Metadata: read** and **Pull requests: read/write**.
+2. Set a long random `GITHUB_PUBLISH_KEY` on the backend. This is a shared admin gate for the current single-workspace preview, not multi-user authentication.
+3. Set `GEMINI_API_KEY` on the backend.
+4. In the dashboard, inspect the repository, enter a PR number, and run the review.
+5. Enter the publish action key and explicitly choose **Publish review comments to GitHub**. DevPilot re-runs the review, checks that the PR head has not changed, validates each finding line against the current diff, and posts a GitHub `COMMENT` review. It never approves or merges.
+
+### Configure automatic PR review
+
+1. Set `GITHUB_WEBHOOK_SECRET` on the backend to a long random secret.
+2. In GitHub repository **Settings → Webhooks**, add `https://YOUR-API-HOST/api/webhooks/github`.
+3. Choose **application/json**, enter the same webhook secret, and subscribe only to **Pull requests**.
+4. Keep `AUTO_REVIEW_ON_WEBHOOK=false` initially and send a test event. Confirm GitHub receives HTTP 200 and the endpoint rejects invalid signatures.
+5. Only after validating the setup, set `AUTO_REVIEW_ON_WEBHOOK=true`. Supported actions are opened, reopened, and synchronize. The webhook posts a non-approval COMMENT review.
+
+The webhook currently performs the review in the request lifecycle and has no durable queue, persistent delivery deduplication, or retry dashboard. It is suitable for a controlled preview, not yet for high-volume production. Add a durable queue and delivery ledger before relying on it commercially.
+
+### Not yet a complete SaaS
+
+No real payment checkout, subscription state, per-user quotas, user authentication, team billing, or production account isolation is implemented. Do not advertise paid plans as active until those systems and webhook-backed entitlement checks are implemented and tested. Render deployment also requires connecting the repository and adding the secrets above in the Render dashboard.
