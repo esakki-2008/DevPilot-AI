@@ -10,7 +10,8 @@ An AI-assisted software engineering workspace for repository intelligence, safer
 - Optional Gemini-powered code Q&A endpoint and dashboard panel (requires your own API key; free-tier quotas and provider terms apply).
 - Public GitHub repository inspection: repository metadata, default branch, star count, language statistics, and a bounded source-file scan.
 - Basic static signals for TODO/FIXME markers and possible hardcoded credential assignments.
-- **AI code-change proposal panel** in the dashboard, backed by `POST /api/assistant/propose-change`. Submit a task, target file path, and current file contents to receive a proposed rationale, unified diff, suggested tests, and risks for human review.\n- **AI Pull Request Reviewer + Auto-Fix preview** at `POST /api/assistant/review-pr`. Submit the public repository URL already entered in the dashboard and an open PR number to review up to 20 changed files, receive evidence-backed findings, suggested regression tests, and an optional unified fix proposal.
+- **AI code-change proposal panel** in the dashboard, backed by `POST /api/assistant/propose-change`. Submit a task, target file path, and current file contents to receive a proposed rationale, unified diff, suggested tests, and risks for human review.
+- **AI Pull Request Reviewer + Auto-Fix preview** at `POST /api/assistant/review-pr`. Submit the public repository URL already entered in the dashboard and an open PR number to review up to 20 changed files, receive evidence-backed findings, suggested regression tests, and an optional unified fix proposal.
 - GitHub Actions CI workflow for backend tests and frontend production build.
 - Explicit, protected GitHub PR review publishing: a separate user action re-runs the review and posts a `COMMENT` review with inline findings only when the finding line is present in the current diff.
 - Signed GitHub `pull_request` webhook endpoint for `opened`, `reopened`, and `synchronize` events. Automatic publishing is disabled by default.
@@ -131,7 +132,7 @@ The analysis inventory also extracts direct dependencies from supported `package
 5. Inspect and copy the proposed patch manually. Nothing is applied automatically.
 
 Safety and coverage boundaries:
-- Public repositories and open same-repository PRs only; fork-origin PRs and private repositories are not supported by this preview.
+- Open PRs in repositories accessible to the configured GitHub token are supported for PR review. Public repository scanning remains public-only. Fork-origin PR diffs may be reviewed as untrusted input; no code is executed.
 - Reviews are bounded to 20 changed files and 45,000 diff characters; files without text patches may be skipped. The response reports truncation.
 - PR titles, descriptions, paths, and diffs are treated as untrusted data in the model prompt. Findings are validated against the fetched changed-file list.
 - AI findings and patches may be wrong. Review every item and run tests yourself before adopting a patch.
@@ -143,7 +144,7 @@ Safety and coverage boundaries:
 
 ### Publish inline review comments manually
 
-1. Configure the backend-only `GITHUB_TOKEN` with fine-grained permissions for the target public repository: **Metadata: read** and **Pull requests: read/write**.
+1. Configure the backend-only `GITHUB_TOKEN` with fine-grained permissions for each repository you want to review: **Metadata: read** and **Pull requests: read/write**. Grant access only to repositories you intend DevPilot to review.
 2. Set a long random `GITHUB_PUBLISH_KEY` on the backend. This is a shared admin gate for the current single-workspace preview, not multi-user authentication.
 3. Set `GEMINI_API_KEY` on the backend.
 4. In the dashboard, inspect the repository, enter a PR number, and run the review.
