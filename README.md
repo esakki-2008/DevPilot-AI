@@ -73,9 +73,7 @@ Send a JSON request to `POST /api/assistant/propose-change`:
 {
   "task": "Add input validation and clearer error handling",
   "file_path": "src/example.py",
-  "code": "def process(value):\
-    return value.strip()\
-"
+  "code": "def process(value):\\n    return value.strip()\\n"
 }
 ```
 
