@@ -13,3 +13,21 @@ class Finding(BaseModel):
 class AssistantRequest(BaseModel):
     question: str = Field(min_length=3, max_length=1200)
     code: str = Field(default="", max_length=16000)
+
+class CodeChangeRequest(BaseModel):
+    task: str = Field(min_length=5, max_length=1200)
+    file_path: str = Field(min_length=1, max_length=240)
+    code: str = Field(min_length=1, max_length=16000)
+
+class RepositoryFileRequest(BaseModel):
+    url: HttpUrl
+    path: str = Field(min_length=1, max_length=500)
+    ref: str | None = Field(default=None, max_length=200)
+
+class RepositoryAnalyzeRequest(BaseModel):
+    url: HttpUrl
+    ref: str | None = Field(default=None, max_length=200)
+
+class PullRequestReviewRequest(BaseModel):
+    repository_url: HttpUrl
+    pr_number: int = Field(ge=1, le=2_147_483_647)
