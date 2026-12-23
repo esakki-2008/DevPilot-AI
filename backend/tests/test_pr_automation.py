@@ -6,12 +6,12 @@ from app.services.pr_publish import diff_new_side_lines
 
 
 def test_diff_new_side_lines_tracks_added_and_context_lines():
-    patch = "@@ -10,2 +10,3 @@\\n keep\\n-old\\n+new\\n tail"
+    patch = "@@ -10,2 +10,3 @@\n keep\n-old\n+new\n tail"
     assert diff_new_side_lines(patch) == {10, 11, 12}
 
 
 def test_diff_new_side_lines_handles_multiple_hunks():
-    patch = "@@ -1 +1,2 @@\\n one\\n+two\\n@@ -9,1 +10,1 @@\\n-old\\n+new"
+    patch = "@@ -1 +1,2 @@\n one\n+two\n@@ -9,1 +10,1 @@\n-old\n+new"
     assert diff_new_side_lines(patch) == {1, 2, 10}
 
 
