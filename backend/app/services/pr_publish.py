@@ -2,7 +2,6 @@ import re
 
 import httpx
 
-from app.core.config import settings
 from app.services.github import GITHUB_API, parse_github_url
 
 
@@ -35,13 +34,13 @@ def diff_new_side_lines(patch: str) -> set[int]:
     return valid
 
 
-async def publish_pull_request_review(repository_url: str, pr_number: int, review: dict) -> dict:
-    if not settings.github_token:
-        raise ValueError("GitHub review publishing is not configured. Add GITHUB_TOKEN to the backend environment.")
+async def publish_pull_request_review(repository_url: str, pr_number: int, review: dict, github_token: str) -> dict:
+    if not github_token:
+        raise ValueError("Connect your GitHub token with Pull requests: write permission to publish a review.")
     owner, name = parse_github_url(repository_url)
     headers = {
         "Accept": "application/vnd.github+json",
-        "Authorization": f"Bearer {settings.github_token}",
+        "Authorization": f"Bearer {github_token}",
         "X-GitHub-Api-Version": "2022-11-28",
         "User-Agent": "DevPilot-AI-PR-Reviewer",
     }
