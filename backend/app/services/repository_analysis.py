@@ -67,11 +67,14 @@ async def analyze_repository(url: str, ref: str | None = None, github_token: str
         contents: list[tuple[str, str]] = []
         semaphore = asyncio.Semaphore(8)
 
+        # Public raw-content downloads must not inherit the authenticated API client's token.
+        raw_client = httpx.AsyncClient(timeout=18.0, follow_redirects=True)
+
         async def load(item: dict) -> tuple[str, str] | None:
             nonlocal total_bytes
             path = item["path"]
             async with semaphore:
-                response = await client.get(f"https://raw.githubusercontent.com/{owner}/{name}/{quote(branch, safe='')}/{quote(path, safe='/')}")
+                response = await raw_client.get(f"https://raw.githubusercontent.com/{owner}/{name}/{quote(branch, safe='')}/{quote(path, safe='/')}")
             if response.status_code != 200:
                 return None
             raw = response.content[:MAX_ANALYSIS_FILE_BYTES]
@@ -81,7 +84,10 @@ async def analyze_repository(url: str, ref: str | None = None, github_token: str
                 return None
             return path, text
 
-        loaded = await asyncio.gather(*(load(item) for item in selected))
+        try:
+            loaded = await asyncio.gather(*(load(item) for item in selected))
+        finally:
+            await raw_client.aclose()
         for entry in loaded:
             if entry is None:
                 continue
