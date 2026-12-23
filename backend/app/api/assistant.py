@@ -1,9 +1,10 @@
 import httpx
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Header, HTTPException
 from app.schemas import AssistantRequest, CodeChangeRequest, PullRequestReviewRequest
 from app.services.pr_publish import publish_pull_request_review
 from app.services.pr_review import review_pull_request
 from app.services.ai import ask_gemini
+from app.core.config import settings
 
 router = APIRouter(prefix="/assistant", tags=["assistant"])
 
@@ -54,7 +55,9 @@ async def review_pr(request: PullRequestReviewRequest) -> dict:
         raise HTTPException(status_code=502, detail="Could not connect to GitHub. Please retry.") from exc
 
 @router.post("/publish-review")
-async def publish_review(request: PullRequestReviewRequest) -> dict:
+async def publish_review(request: PullRequestReviewRequest, x_devpilot_action_key: str | None = Header(default=None)) -> dict:
+    if not settings.github_publish_key or x_devpilot_action_key != settings.github_publish_key:
+        raise HTTPException(status_code=401, detail="A valid DevPilot publish key is required for GitHub write actions.")
     try:
         review = await review_pull_request(str(request.repository_url), request.pr_number)
         return await publish_pull_request_review(str(request.repository_url), request.pr_number, review)
