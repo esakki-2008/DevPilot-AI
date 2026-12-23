@@ -15,7 +15,7 @@ An AI-assisted software engineering workspace for repository intelligence, safer
 - Explicit, protected GitHub PR review publishing: a separate user action re-runs the review and posts a `COMMENT` review with inline findings only when the finding line is present in the current diff.
 - Signed GitHub `pull_request` webhook endpoint for `opened`, `reopened`, and `synchronize` events. Automatic publishing is disabled by default.
 
-### Not implemented yet
+### Still outstanding
 GitHub App installation and private repositories, user accounts and per-user authorization, persistent usage metering, paid subscriptions, team workspaces, automatic patch application, and isolated test execution. The webhook is an MVP integration without a durable job queue or persistent delivery ledger. Publishing creates a COMMENT review only; it never approves or merges.
 
 ## Architecture
@@ -154,10 +154,10 @@ Safety and coverage boundaries:
 1. Set `GITHUB_WEBHOOK_SECRET` on the backend to a long random secret.
 2. In GitHub repository **Settings → Webhooks**, add `https://YOUR-API-HOST/api/webhooks/github`.
 3. Choose **application/json**, enter the same webhook secret, and subscribe only to **Pull requests**.
-4. Keep `AUTO_REVIEW_ON_WEBHOOK=false` initially and send a test event. Confirm GitHub receives HTTP 200 and the endpoint rejects invalid signatures.
+4. Keep `AUTO_REVIEW_ON_WEBHOOK=false` initially and send a test event. Confirm GitHub receives HTTP 202 and the endpoint rejects invalid signatures.
 5. Only after validating the setup, set `AUTO_REVIEW_ON_WEBHOOK=true`. Supported actions are opened, reopened, and synchronize. The webhook posts a non-approval COMMENT review.
 
-The webhook currently performs the review in the request lifecycle and has no durable queue, persistent delivery deduplication, or retry dashboard. It is suitable for a controlled preview, not yet for high-volume production. Add a durable queue and delivery ledger before relying on it commercially.
+The webhook acknowledges valid deliveries and schedules review work using FastAPI in-process background tasks. This is not a durable queue: work can be lost on process restart, and there is no persistent delivery deduplication or retry dashboard. Add a durable queue and delivery ledger before relying on it commercially.
 
 ### Not yet a complete SaaS
 
