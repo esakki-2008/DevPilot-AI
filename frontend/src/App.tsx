@@ -98,7 +98,7 @@ export default function App() {
     if (!repoUrl.trim()) { setError('Paste a GitHub repository URL to get started.'); return }
     setLoading(true)
     try {
-      const response = await fetch(`${API}/repositories/inspect`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-GitHub-Token': githubToken, 'X-Gemini-Api-Key': geminiApiKey }, body: JSON.stringify({ url: repoUrl.trim() }) })
+      const response = await apiFetch(`${API}/repositories/inspect`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-GitHub-Token': githubToken, 'X-Gemini-Api-Key': geminiApiKey }, body: JSON.stringify({ url: repoUrl.trim() }) })
       const data = await response.json()
       if (!response.ok) throw new Error(data.detail || 'Repository inspection failed.')
       setReport(data)
@@ -111,7 +111,7 @@ export default function App() {
     if (!repoUrl.trim()) { setAnalysisError('Enter a GitHub repository URL first.'); return }
     setAnalysisLoading(true)
     try {
-      const response = await fetch(API + '/repositories/analyze', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({url:repoUrl.trim()}) })
+      const response = await apiFetch(API + '/repositories/analyze', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({url:repoUrl.trim()}) })
       const data = await response.json()
       if (!response.ok) throw new Error(data.detail || 'Whole-repository analysis failed.')
       setAnalysis(data)
