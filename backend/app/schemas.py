@@ -31,3 +31,9 @@ class RepositoryAnalyzeRequest(BaseModel):
 class PullRequestReviewRequest(BaseModel):
     repository_url: HttpUrl
     pr_number: int = Field(ge=1, le=2_147_483_647)
+
+class ApplyFixRequest(BaseModel):
+    repository_url: HttpUrl
+    pr_number: int = Field(ge=1, le=2_147_483_647)
+    expected_head_sha: str = Field(min_length=40, max_length=40, pattern=r"^[0-9a-fA-F]{40}$")
+    fix_diff: str = Field(min_length=1, max_length=12000)
