@@ -46,7 +46,7 @@ async def inspect_repository(url: str, github_token: str | None = None) -> dict:
         response.raise_for_status()
         repo = response.json()
         if repo.get("private"):
-            raise ValueError("Private repository access requires your connected GitHub token.")
+            raise ValueError("Private repository source scanning is not supported yet. Private PR review uses your connected GitHub token.")
         branch = repo.get("default_branch", "main")
         tree_response = await client.get(f"{GITHUB_API}/repos/{owner}/{name}/git/trees/{quote(branch, safe='') }?recursive=1")
         tree_response.raise_for_status()
