@@ -11,10 +11,12 @@ An AI-assisted software engineering workspace for repository intelligence, safer
 - Public GitHub repository inspection: repository metadata, default branch, star count, language statistics, and a bounded source-file scan.
 - Basic static signals for TODO/FIXME markers and possible hardcoded credential assignments.
 - **AI code-change proposal panel** in the dashboard, backed by `POST /api/assistant/propose-change`. Submit a task, target file path, and current file contents to receive a proposed rationale, unified diff, suggested tests, and risks for human review.\n- **AI Pull Request Reviewer + Auto-Fix preview** at `POST /api/assistant/review-pr`. Submit the public repository URL already entered in the dashboard and an open PR number to review up to 20 changed files, receive evidence-backed findings, suggested regression tests, and an optional unified fix proposal.
-- GitHub Actions CI workflow for backend tests and frontend production build.\n- Explicit, protected GitHub PR review publishing: a separate user action re-runs the review and posts a `COMMENT` review with inline findings only when the finding line is present in the current diff.\n- Signed GitHub `pull_request` webhook endpoint for `opened`, `reopened`, and `synchronize` events. Automatic publishing is disabled by default.
+- GitHub Actions CI workflow for backend tests and frontend production build.
+- Explicit, protected GitHub PR review publishing: a separate user action re-runs the review and posts a `COMMENT` review with inline findings only when the finding line is present in the current diff.
+- Signed GitHub `pull_request` webhook endpoint for `opened`, `reopened`, and `synchronize` events. Automatic publishing is disabled by default.
 
 ### Not implemented yet
-Private-repository installation, automatic PR webhooks, automatic patch application, isolated test execution, posting inline review comments, user accounts, billing, and team workspaces. The PR reviewer returns findings and a proposed patch only; it does not edit files, execute code, post comments, commit, or write to GitHub.
+GitHub App installation and private repositories, user accounts and per-user authorization, persistent usage metering, paid subscriptions, team workspaces, automatic patch application, and isolated test execution. The webhook is an MVP integration without a durable job queue or persistent delivery ledger. Publishing creates a COMMENT review only; it never approves or merges.
 
 ## Architecture
 
@@ -52,7 +54,9 @@ Open http://localhost:5173. On Windows PowerShell, copy the environment file wit
 
 Set `VITE_API_URL` if the backend is hosted somewhere other than `http://127.0.0.1:8000/api`.
 
-For AI assistance and code proposals, add your Gemini API key to `backend/.env` as `GEMINI_API_KEY=...`. Create/manage keys in Google AI Studio. The key is used only by the backend and must never be added to frontend variables or committed to Git.\n\nFor GitHub review publishing, configure `GITHUB_TOKEN` (fine-grained token with repository Metadata read and Pull requests read/write), `GITHUB_PUBLISH_KEY` (a long random admin-only key entered in the dashboard only when publishing), and `GITHUB_WEBHOOK_SECRET` (a separate random webhook secret). Never expose the GitHub token in the frontend. Keep `AUTO_REVIEW_ON_WEBHOOK=false` until you have verified the webhook and token permissions.
+For AI assistance and code proposals, add your Gemini API key to `backend/.env` as `GEMINI_API_KEY=...`. Create/manage keys in Google AI Studio. The key is used only by the backend and must never be added to frontend variables or committed to Git.
+
+For GitHub review publishing, configure `GITHUB_TOKEN` (fine-grained token with repository Metadata read and Pull requests read/write), `GITHUB_PUBLISH_KEY` (a long random admin-only key entered in the dashboard only when publishing), and `GITHUB_WEBHOOK_SECRET` (a separate random webhook secret). Never expose the GitHub token in the frontend. Keep `AUTO_REVIEW_ON_WEBHOOK=false` until you have verified the webhook and token permissions.
 
 ### Propose a code change
 
