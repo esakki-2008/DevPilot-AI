@@ -8,16 +8,16 @@ An AI-assisted software engineering workspace for repository intelligence, safer
 - Responsive React + TypeScript engineering dashboard.
 - FastAPI backend with health endpoint and interactive OpenAPI docs.
 - Gemini-powered code Q&A, code proposals, repository AI analysis and PR review use each user's own Gemini API key (BYOK).
-- Public GitHub repository inspection: repository metadata, default branch, star count, language statistics, and a bounded source-file scan.
+- Public GitHub repository inspection: repository metadata, default branch, star count, language statistics, and a bounded source-file scan. Private full-codebase scanning is not supported yet; private PR review uses the request's GitHub token.
 - Basic static signals for TODO/FIXME markers and possible hardcoded credential assignments.
 - **AI code-change proposal panel** in the dashboard, backed by `POST /api/assistant/propose-change`. Submit a task, target file path, and current file contents to receive a proposed rationale, unified diff, suggested tests, and risks for human review.
 - **AI Pull Request Reviewer + Auto-Fix preview** at `POST /api/assistant/review-pr`. Submit the GitHub repository URL already entered in the dashboard and an open PR number to review up to 20 changed files, receive evidence-backed findings, suggested regression tests, and an optional unified fix proposal.
 - GitHub Actions CI workflow for backend tests and frontend production build.
 - Explicit, protected GitHub PR review publishing: a separate user action re-runs the review and posts a `COMMENT` review with inline findings only when the finding line is present in the current diff.
-- Signed GitHub `pull_request` webhook endpoint for `opened`, `reopened`, and `synchronize` events. Automatic publishing is disabled by default.
+- Signed GitHub webhook signature verification endpoint. Automatic processing is disabled in BYOK mode.
 
 ### Still outstanding
-User accounts, server-side encrypted credential vault, OAuth-based GitHub connection, persistent usage metering, paid subscriptions, team workspaces, durable per-user webhooks and isolated test execution. The webhook is an MVP integration without a durable job queue or persistent delivery ledger. Publishing creates a COMMENT review only; it never approves or merges.
+User accounts, server-side encrypted credential vault, OAuth-based GitHub connection, persistent usage metering, paid subscriptions, team workspaces, durable per-user webhooks and isolated test execution. Automatic webhook reviews are disabled in BYOK mode. Publishing creates a COMMENT review only; it never approves or merges.
 
 ## Architecture
 
@@ -55,7 +55,13 @@ Open http://localhost:5173. On Windows PowerShell, copy the environment file wit
 
 Set `VITE_API_URL` if the backend is hosted somewhere other than `http://127.0.0.1:8000/api`.
 
-## Bring Your Own Keys (BYOK)\n\nEach user supplies their own Gemini API key and GitHub fine-grained personal access token in the dashboard's API connections panel. The frontend keeps both only in page memory and sends them to the backend in request headers over HTTPS; the backend does not persist them. Refreshing or closing the page clears them. Never use this feature over plain HTTP on a public network, never paste keys into chat, and never commit keys. Gemini keys are sent only to Google's Gemini API by the backend. GitHub tokens are sent only to GitHub API endpoints by the backend.\n\nGemini: use a Google AI Studio key with Gemini API access. GitHub: use a fine-grained token scoped only to intended repositories, with Metadata read and Pull requests read; add Contents read/write only if you want DevPilot to create a proposed fix branch and follow-up PR. Publishing a review requires Pull requests write. Do not grant broader permissions than needed.\n\nThis first BYOK implementation is session-only. User accounts, encrypted persistent credential storage, OAuth-based GitHub connection and per-user entitlements are not yet implemented.
+## Bring Your Own Keys (BYOK)
+
+Each user supplies their own Gemini API key and GitHub fine-grained personal access token in the dashboard's API connections panel. The frontend keeps both only in page memory and sends them to the backend in request headers over HTTPS; the backend does not persist them. Refreshing or closing the page clears them. Never use this feature over plain HTTP on a public network, never paste keys into chat, and never commit keys. Gemini keys are sent only to Google's Gemini API by the backend. GitHub tokens are sent only to GitHub API endpoints by the backend.
+
+Gemini: use a Google AI Studio key with Gemini API access. GitHub: use a fine-grained token scoped only to intended repositories, with Metadata read and Pull requests read; add Contents read/write only if you want DevPilot to create a proposed fix branch and follow-up PR. Publishing a review requires Pull requests write. Do not grant broader permissions than needed.
+
+This first BYOK implementation is session-only. User accounts, encrypted persistent credential storage, OAuth-based GitHub connection and per-user entitlements are not yet implemented.
 
 GitHub webhook signature verification remains configurable with `GITHUB_WEBHOOK_SECRET`. Automatic webhook review is disabled in BYOK mode because a shared webhook cannot safely select an individual user's credentials. Manual reviews use the credentials entered by the user in the dashboard.
 
@@ -67,7 +73,9 @@ Send a JSON request to `POST /api/assistant/propose-change`:
 {
   "task": "Add input validation and clearer error handling",
   "file_path": "src/example.py",
-  "code": "def process(value):\\n    return value.strip()\\n"
+  "code": "def process(value):\
+    return value.strip()\
+"
 }
 ```
 
@@ -132,7 +140,7 @@ The analysis inventory also extracts direct dependencies from supported `package
 5. Inspect and copy the proposed patch manually. Nothing is applied automatically.
 
 Safety and coverage boundaries:
-- Open PRs in repositories accessible to the configured GitHub token are supported for PR review. Public repository scanning remains public-only. Fork-origin PR diffs may be reviewed as untrusted input; no code is executed.
+- Open PRs in repositories accessible to the user's request-scoped GitHub token are supported for PR review. Public repository scanning remains public-only. Fork-origin PR diffs may be reviewed as untrusted input; no code is executed.
 - Reviews are bounded to 20 changed files and 45,000 diff characters; files without text patches may be skipped. The response reports truncation.
 - PR titles, descriptions, paths, and diffs are treated as untrusted data in the model prompt. Findings are validated against the fetched changed-file list.
 - AI findings and patches may be wrong. Review every item and run tests yourself before adopting a patch.
