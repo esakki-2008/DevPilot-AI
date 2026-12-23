@@ -1,5 +1,3 @@
-import hmac
-
 import httpx
 from fastapi import APIRouter, Header, HTTPException
 from app.schemas import ApplyFixRequest, AssistantRequest, CodeChangeRequest, PullRequestReviewRequest
