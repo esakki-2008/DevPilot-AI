@@ -16,9 +16,8 @@ services:
         sync: false
       - key: GEMINI_MODEL
         value: gemini-2.5-flash
-  - type: web
+  - type: static
     name: devpilot-ai
-    runtime: static
     rootDir: frontend
     buildCommand: npm install && npm run build
     staticPublishPath: ./dist
