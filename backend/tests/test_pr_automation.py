@@ -110,3 +110,31 @@ diff --git a/b.py b/b.py
         assert "exactly one file" in str(exc)
     else:
         raise AssertionError("Multi-file patch should be rejected")
+
+def test_apply_fix_requires_action_key():
+    response = client.post(
+        "/api/assistant/apply-fix",
+        json={
+            "repository_url": "https://github.com/example/project",
+            "pr_number": 1,
+            "expected_head_sha": "a" * 40,
+            "fix_diff": "not a valid diff",
+        },
+    )
+    assert response.status_code == 401
+
+
+def test_parse_single_file_patch_rejects_path_traversal():
+    patch = """diff --git a/../secret.py b/../secret.py
+--- a/../secret.py
++++ b/../secret.py
+@@ -1 +1 @@
+-old
++new
+"""
+    try:
+        parse_single_file_patch(patch)
+    except ValueError as exc:
+        assert "unsafe" in str(exc)
+    else:
+        raise AssertionError("Unsafe paths should be rejected")
