@@ -11,6 +11,11 @@ export default function App() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [active, setActive] = useState('Overview')
+  const [question, setQuestion] = useState('Explain this code and suggest improvements.')
+  const [codeSnippet, setCodeSnippet] = useState('')
+  const [aiAnswer, setAiAnswer] = useState('')
+  const [aiError, setAiError] = useState('')
+  const [aiLoading, setAiLoading] = useState(false)
 
   async function inspectRepo(e: FormEvent) {
     e.preventDefault(); setError(''); setReport(null)
@@ -23,6 +28,17 @@ export default function App() {
       setReport(data)
     } catch (err) { setError(err instanceof Error ? err.message : 'Could not reach DevPilot API. Start the backend and try again.') }
     finally { setLoading(false) }
+  }
+
+  async function askDevPilot(e: FormEvent) {
+    e.preventDefault(); setAiError(''); setAiAnswer(''); setAiLoading(true)
+    try {
+      const response = await fetch(API + '/assistant/ask', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({question, code:codeSnippet}) })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.detail || 'AI request failed.')
+      setAiAnswer(data.answer)
+    } catch (err) { setAiError(err instanceof Error ? err.message : 'Could not reach the AI assistant.') }
+    finally { setAiLoading(false) }
   }
 
   const high = report?.findings.filter(f => f.severity === 'high').length ?? 0
@@ -43,6 +59,17 @@ export default function App() {
       <div className="content">
         <section className="welcome-row"><div><div className="eyebrow"><span className="eyebrow-line"/> YOUR AI ENGINEERING WORKSPACE</div><h1>Ship better code.<br/><em>Think less about the busywork.</em></h1><p className="welcome-copy">Your command center for understanding codebases, catching issues, and building with confidence.</p></div><div className="welcome-art"><div className="orbit orbit-one"/><div className="orbit orbit-two"/><div className="core-glow"><Bot size={42}/></div><span className="float-chip chip-a"><Code2 size={14}/> Code intelligence</span><span className="float-chip chip-b"><ShieldCheck size={14}/> Safer shipping</span></div></section>
         <section className="connect-card"><div className="connect-heading"><div className="connect-icon"><Github size={20}/></div><div><h2>Connect a repository</h2><p>Start with a public GitHub repository. No installation required.</p></div><span className="step-tag">STEP 01</span></div><form className="repo-form" onSubmit={inspectRepo}><div className="input-wrap"><Github size={17}/><input id="repo-url" value={repoUrl} onChange={e=>setRepoUrl(e.target.value)} placeholder="https://github.com/owner/repository" aria-label="GitHub repository URL"/></div><button className="primary-btn" disabled={loading}>{loading?<><LoaderCircle className="spin" size={16}/> Inspecting</>:<>Inspect repository <ArrowUpRight size={16}/></>}</button></form>{error&&<div className="error-message"><AlertTriangle size={15}/>{error}</div>}<div className="connect-foot"><LockKeyhole size={13}/> Read-only inspection · Your code is not modified <span>•</span> Free to start</div></section>
+        <section className="assistant-card">
+          <div className="assistant-title"><div className="assistant-icon"><Bot size={19}/></div><div><h2>Ask DevPilot</h2><p>Get code explanations and engineering guidance with your configured Gemini API key.</p></div><span className="step-tag">AI PREVIEW</span></div>
+          <form onSubmit={askDevPilot} className="assistant-form">
+            <label>What do you want to know?<input value={question} onChange={e=>setQuestion(e.target.value)} minLength={3} maxLength={1200} required /></label>
+            <label>Code snippet <span className="optional-label">OPTIONAL · UP TO 16,000 CHARACTERS</span><textarea value={codeSnippet} onChange={e=>setCodeSnippet(e.target.value)} maxLength={16000} rows={4} placeholder="Paste a function or a small code snippet for review..." /></label>
+            <button className="primary-btn" disabled={aiLoading}>{aiLoading?<><LoaderCircle className="spin" size={16}/> Thinking</>:<>Ask DevPilot <Sparkles size={15}/></>}</button>
+          </form>
+          {aiError&&<div className="error-message"><AlertTriangle size={15}/>{aiError}</div>}
+          {aiAnswer&&<div className="ai-answer"><div><Sparkles size={15}/> DEV PILOT RESPONSE</div><p>{aiAnswer}</p></div>}
+          <div className="connect-foot"><LockKeyhole size={13}/> Snippets are sent to the configured Gemini API for processing. Do not submit secrets or private data.</div>
+        </section>
         <section className="metrics-grid"><Metric icon={<Github size={17}/>} label="Repositories" value={report?'01':'—'} note={report?'1 inspected':'Connect your first repo'}/><Metric icon={<ShieldCheck size={17}/>} label="Security flags" value={report?String(high):'—'} note={report?'Possible credential patterns':'Awaiting repository scan'} tone={high?'warning':''}/><Metric icon={<Code2 size={17}/>} label="Files inspected" value={report?String(report.files_scanned):'—'} note={report?'Static source scan':'No scan performed yet'}/><Metric icon={<Zap size={17}/>} label="Code markers" value={report?String(info):'—'} note={report?'TODOs and FIXMEs':'Awaiting repository scan'}/></section>
         {report?<section className="report-card"><div className="section-heading"><div><div className="eyebrow">REPOSITORY INTELLIGENCE</div><h2>{report.full_name}</h2><p>{report.description||'No repository description provided.'}</p></div><a className="outline-btn" href={`https://github.com/${report.full_name}`} target="_blank" rel="noreferrer">Open on GitHub <ExternalLink size={14}/></a></div><div className="repo-facts"><span><GitBranch size={14}/>{report.default_branch}</span><span><Github size={14}/>{report.stars.toLocaleString()} stars</span><span><Code2 size={14}/>{report.language||'Language not detected'}</span><span><Check size={14}/>{report.files_scanned} files scanned</span></div><div className="report-columns"><div><h3>Findings <span>{report.findings.length}</span></h3>{report.findings.length===0?<div className="empty-findings"><ShieldCheck size={24}/><b>No basic scan findings</b><p>This limited static scan did not detect TODO/FIXME markers or credential-like assignments in the inspected files. It is not a full security audit.</p></div>:<div className="finding-list">{report.findings.map((f,i)=><div className="finding" key={`${f.file}-${f.line}-${i}`}><div className={`finding-icon ${f.severity}`}><AlertTriangle size={15}/></div><div><b>{f.title}</b><p>{f.detail}</p><small>{f.file}{f.line?` · line ${f.line}`:''}</small></div><span className={`severity ${f.severity}`}>{f.severity}</span></div>)}</div>}</div><div className="language-panel"><h3>Language breakdown</h3>{Object.entries(report.languages).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([lang,bytes])=><div className="language-row" key={lang}><div><span>{lang}</span><small>{formatBytes(bytes)}</small></div><div className="language-track"><i style={{width:`${Math.max(3,bytes/Math.max(1,...Object.values(report.languages))*100)}%`}}/></div></div>)}</div></div><div className="disclaimer"><Info size={14}/> Basic static inspection only — not an AI review or complete vulnerability assessment.</div></section>:<section className="lower-grid"><div className="panel activity-panel"><div className="panel-heading"><div><h2>Recent activity</h2><p>Your engineering timeline will appear here.</p></div><span className="live-label"><i/> READY</span></div><div className="empty-state"><div className="empty-icon"><Activity size={22}/></div><b>Your workspace is ready</b><p>Connect a repository above to start your first inspection.</p></div></div><div className="panel roadmap-panel"><div className="panel-heading"><div><h2>DevPilot toolkit</h2><p>Available now and on the roadmap</p></div><Sparkles size={17} className="purple"/></div><Roadmap icon={<Check size={15}/>} title="Repository inspection" detail="Public repositories · Static scan" status="LIVE"/><Roadmap icon={<Bot size={15}/>} title="AI code explanations" detail="Provider integration" status="PLANNED"/><Roadmap icon={<GitBranch size={15}/>} title="Patch & pull requests" detail="Human-approved changes" status="PLANNED"/><Roadmap icon={<Terminal size={15}/>} title="Isolated test runner" detail="Sandbox execution" status="PLANNED"/></div></section>}
         <footer className="footer"><span>© 2026 DevPilot AI</span><span>Built for developers, with <b>careful AI.</b></span><span>v0.2.0 · Foundation</span></footer>
