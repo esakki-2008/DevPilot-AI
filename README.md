@@ -131,8 +131,8 @@ Safety and coverage boundaries:
 - Reviews are bounded to 20 changed files and 45,000 diff characters; files without text patches may be skipped. The response reports truncation.
 - PR titles, descriptions, paths, and diffs are treated as untrusted data in the model prompt. Findings are validated against the fetched changed-file list.
 - AI findings and patches may be wrong. Review every item and run tests yourself before adopting a patch.
-- This preview does not post GitHub review comments, write to branches, execute tests, approve PRs, or merge PRs.
-- A production GitHub App/webhook integration, authenticated private-repository support, inline comments, and a separately confirmed patch-application flow remain future work.
+- This preview does not write to branches, execute tests, approve PRs, or merge PRs. A separate protected action can publish a COMMENT review.
+- GitHub App installation, authenticated private-repository support, durable webhook processing, and a separately confirmed patch-application flow remain future work.
 
 
 ## GitHub PR automation setup (v0.5.0 preview)
