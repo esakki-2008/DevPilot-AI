@@ -2,9 +2,10 @@ import hmac
 
 import httpx
 from fastapi import APIRouter, Header, HTTPException
-from app.schemas import AssistantRequest, CodeChangeRequest, PullRequestReviewRequest
+from app.schemas import ApplyFixRequest, AssistantRequest, CodeChangeRequest, PullRequestReviewRequest
 from app.services.pr_publish import publish_pull_request_review
 from app.services.pr_review import review_pull_request
+from app.services.pr_apply import apply_fix_as_pull_request
 from app.services.ai import ask_gemini
 from app.core.config import settings
 
@@ -69,5 +70,25 @@ async def publish_review(request: PullRequestReviewRequest, x_devpilot_action_ke
         if exc.response.status_code == 403:
             raise HTTPException(status_code=429, detail="GitHub denied the review write or the API rate limit was reached. Check token permissions.") from exc
         raise HTTPException(status_code=502, detail="GitHub could not publish the review.") from exc
+    except httpx.RequestError as exc:
+        raise HTTPException(status_code=502, detail="Could not connect to GitHub. Please retry.") from exc
+
+@router.post("/apply-fix")
+async def apply_fix(request: ApplyFixRequest, x_devpilot_action_key: str | None = Header(default=None)) -> dict:
+    if not settings.github_publish_key or not x_devpilot_action_key or not hmac.compare_digest(x_devpilot_action_key, settings.github_publish_key):
+        raise HTTPException(status_code=401, detail="A valid DevPilot publish key is required for GitHub write actions.")
+    try:
+        return await apply_fix_as_pull_request(
+            str(request.repository_url),
+            request.pr_number,
+            request.expected_head_sha,
+            request.fix_diff,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except httpx.HTTPStatusError as exc:
+        if exc.response.status_code == 403:
+            raise HTTPException(status_code=429, detail="GitHub denied the branch or pull request write. Check token permissions.") from exc
+        raise HTTPException(status_code=502, detail="GitHub could not create the proposed fix branch or pull request.") from exc
     except httpx.RequestError as exc:
         raise HTTPException(status_code=502, detail="Could not connect to GitHub. Please retry.") from exc
