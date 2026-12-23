@@ -16,6 +16,14 @@ services:
         sync: false
       - key: GEMINI_MODEL
         value: gemini-2.5-flash
+      - key: GITHUB_TOKEN
+        sync: false
+      - key: GITHUB_PUBLISH_KEY
+        sync: false
+      - key: GITHUB_WEBHOOK_SECRET
+        sync: false
+      - key: AUTO_REVIEW_ON_WEBHOOK
+        value: false
   - type: static
     name: devpilot-ai
     rootDir: frontend

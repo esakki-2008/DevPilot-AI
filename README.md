@@ -2,7 +2,7 @@
 
 An AI-assisted software engineering workspace for repository intelligence, safer code changes, and human-reviewed delivery.
 
-## Current release: foundation (v0.4.0) + AI pull request review preview
+## Current release: v0.5.0 — GitHub PR automation preview
 
 ### Available now
 - Responsive React + TypeScript engineering dashboard.
@@ -10,11 +10,14 @@ An AI-assisted software engineering workspace for repository intelligence, safer
 - Optional Gemini-powered code Q&A endpoint and dashboard panel (requires your own API key; free-tier quotas and provider terms apply).
 - Public GitHub repository inspection: repository metadata, default branch, star count, language statistics, and a bounded source-file scan.
 - Basic static signals for TODO/FIXME markers and possible hardcoded credential assignments.
-- **AI code-change proposal panel** in the dashboard, backed by `POST /api/assistant/propose-change`. Submit a task, target file path, and current file contents to receive a proposed rationale, unified diff, suggested tests, and risks for human review.\n- **AI Pull Request Reviewer + Auto-Fix preview** at `POST /api/assistant/review-pr`. Submit the public repository URL already entered in the dashboard and an open PR number to review up to 20 changed files, receive evidence-backed findings, suggested regression tests, and an optional unified fix proposal.
+- **AI code-change proposal panel** in the dashboard, backed by `POST /api/assistant/propose-change`. Submit a task, target file path, and current file contents to receive a proposed rationale, unified diff, suggested tests, and risks for human review.
+- **AI Pull Request Reviewer + Auto-Fix preview** at `POST /api/assistant/review-pr`. Submit the GitHub repository URL already entered in the dashboard and an open PR number to review up to 20 changed files, receive evidence-backed findings, suggested regression tests, and an optional unified fix proposal.
 - GitHub Actions CI workflow for backend tests and frontend production build.
+- Explicit, protected GitHub PR review publishing: a separate user action re-runs the review and posts a `COMMENT` review with inline findings only when the finding line is present in the current diff.
+- Signed GitHub `pull_request` webhook endpoint for `opened`, `reopened`, and `synchronize` events. Automatic publishing is disabled by default.
 
-### Not implemented yet
-Private-repository installation, automatic PR webhooks, automatic patch application, isolated test execution, posting inline review comments, user accounts, billing, and team workspaces. The PR reviewer returns findings and a proposed patch only; it does not edit files, execute code, post comments, commit, or write to GitHub.
+### Still outstanding
+GitHub App installation and managed per-user repository permissions (private PR review currently uses a server-side fine-grained token), user accounts and per-user authorization, persistent usage metering, paid subscriptions, team workspaces, isolated test execution. The webhook is an MVP integration without a durable job queue or persistent delivery ledger. Publishing creates a COMMENT review only; it never approves or merges.
 
 ## Architecture
 
@@ -54,6 +57,8 @@ Set `VITE_API_URL` if the backend is hosted somewhere other than `http://127.0.0
 
 For AI assistance and code proposals, add your Gemini API key to `backend/.env` as `GEMINI_API_KEY=...`. Create/manage keys in Google AI Studio. The key is used only by the backend and must never be added to frontend variables or committed to Git.
 
+For GitHub review publishing, configure `GITHUB_TOKEN` (fine-grained token with repository Metadata read and Pull requests read/write), `GITHUB_PUBLISH_KEY` (a long random admin-only key entered in the dashboard only when publishing), and `GITHUB_WEBHOOK_SECRET` (a separate random webhook secret). Never expose the GitHub token in the frontend. Keep `AUTO_REVIEW_ON_WEBHOOK=false` until you have verified the webhook and token permissions.
+
 ### Propose a code change
 
 Send a JSON request to `POST /api/assistant/propose-change`:
@@ -66,7 +71,7 @@ Send a JSON request to `POST /api/assistant/propose-change`:
 }
 ```
 
-The response includes `proposal`, `file_path`, `status: proposal_only`, and `requires_human_review: true`. Review the generated diff manually. The endpoint does not apply it.
+The response includes `proposal`, `file_path`, `status: proposal_only`, and `requires_human_review: true`. Review the generated diff manually. This endpoint does not apply it.
 
 ## Deploy on Render (free-tier blueprint)
 
@@ -127,9 +132,35 @@ The analysis inventory also extracts direct dependencies from supported `package
 5. Inspect and copy the proposed patch manually. Nothing is applied automatically.
 
 Safety and coverage boundaries:
-- Public repositories and open same-repository PRs only; fork-origin PRs and private repositories are not supported by this preview.
+- Open PRs in repositories accessible to the configured GitHub token are supported for PR review. Public repository scanning remains public-only. Fork-origin PR diffs may be reviewed as untrusted input; no code is executed.
 - Reviews are bounded to 20 changed files and 45,000 diff characters; files without text patches may be skipped. The response reports truncation.
 - PR titles, descriptions, paths, and diffs are treated as untrusted data in the model prompt. Findings are validated against the fetched changed-file list.
 - AI findings and patches may be wrong. Review every item and run tests yourself before adopting a patch.
-- This preview does not post GitHub review comments, write to branches, execute tests, approve PRs, or merge PRs.
-- A production GitHub App/webhook integration, authenticated private-repository support, inline comments, and a separately confirmed patch-application flow remain future work.
+- This preview does not write to branches, execute tests, approve PRs, or merge PRs. A separate protected action can publish a COMMENT review.
+- GitHub App installation, authenticated private-repository support, durable webhook processing, and a separately confirmed patch-application flow remain future work.
+
+
+## GitHub PR automation setup (v0.5.0 preview)
+
+### Publish inline review comments manually
+
+1. Configure the backend-only `GITHUB_TOKEN` with fine-grained permissions for each repository you want to review: **Metadata: read**, **Pull requests: read/write**, and **Contents: read/write** for approved patch branches. Grant access only to repositories you intend DevPilot to review.
+2. Set a long random `GITHUB_PUBLISH_KEY` on the backend. This is a shared admin gate for the current single-workspace preview, not multi-user authentication.
+3. Set `GEMINI_API_KEY` on the backend.
+4. In the dashboard, inspect the repository, enter a PR number, and run the review.
+5. Enter the publish action key and explicitly choose **Publish review comments to GitHub**. DevPilot re-runs the review, checks that the PR head has not changed, validates each finding line against the current diff, and posts a GitHub `COMMENT` review. It never approves or merges.
+6. To apply the suggested one-file patch, use **Create fix branch + PR**. DevPilot checks the PR head SHA and exact patch context, creates a new branch from the reviewed PR head, commits only the changed file, and opens a follow-up PR targeting the original PR branch. This requires Contents read/write and Pull requests read/write. It does not run tests or merge.
+
+### Configure automatic PR review
+
+1. Set `GITHUB_WEBHOOK_SECRET` on the backend to a long random secret.
+2. In GitHub repository **Settings → Webhooks**, add `https://YOUR-API-HOST/api/webhooks/github`.
+3. Choose **application/json**, enter the same webhook secret, and subscribe only to **Pull requests**.
+4. Keep `AUTO_REVIEW_ON_WEBHOOK=false` initially and send a test event. Confirm GitHub receives HTTP 202 and the endpoint rejects invalid signatures.
+5. Only after validating the setup, set `AUTO_REVIEW_ON_WEBHOOK=true`. Supported actions are opened, reopened, and synchronize. The webhook posts a non-approval COMMENT review.
+
+The webhook acknowledges valid deliveries and schedules review work using FastAPI in-process background tasks. This is not a durable queue: work can be lost on process restart, and there is no persistent delivery deduplication or retry dashboard. Add a durable queue and delivery ledger before relying on it commercially.
+
+### Not yet a complete SaaS
+
+No real payment checkout, subscription state, per-user quotas, user authentication, team billing, or production account isolation is implemented. Do not advertise paid plans as active until those systems and webhook-backed entitlement checks are implemented and tested. Render deployment also requires connecting the repository and adding the secrets above in the Render dashboard.

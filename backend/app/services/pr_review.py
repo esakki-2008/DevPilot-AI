@@ -4,6 +4,7 @@ import re
 import httpx
 
 from app.services.ai import ask_gemini
+from app.core.config import settings
 from app.services.github import GITHUB_API, parse_github_url
 
 MAX_PR_FILES = 20
@@ -34,13 +35,15 @@ async def review_pull_request(repository_url: str, pr_number: int) -> dict:
         "X-GitHub-Api-Version": "2022-11-28",
         "User-Agent": "DevPilot-AI-PR-Reviewer",
     }
+    if settings.github_token:
+        headers["Authorization"] = f"Bearer {settings.github_token}"
     async with httpx.AsyncClient(timeout=25.0, headers=headers, follow_redirects=True) as client:
         repo_response = await client.get(f"{GITHUB_API}/repos/{owner}/{name}")
         if repo_response.status_code == 404:
             raise ValueError("Repository not found or not publicly accessible.")
         repo_response.raise_for_status()
-        if repo_response.json().get("private"):
-            raise ValueError("Private repositories require a GitHub App connection. Public repositories are supported in this preview.")
+        if repo_response.json().get("private") and not settings.github_token:
+            raise ValueError("Private repository review requires a configured GITHUB_TOKEN with repository access.")
 
         pr_response = await client.get(f"{GITHUB_API}/repos/{owner}/{name}/pulls/{pr_number}")
         if pr_response.status_code == 404:
@@ -49,8 +52,6 @@ async def review_pull_request(repository_url: str, pr_number: int) -> dict:
         pr = pr_response.json()
         if pr.get("state") != "open":
             raise ValueError("Only open pull requests can be reviewed.")
-        if pr.get("head", {}).get("repo", {}).get("full_name") != f"{owner}/{name}":
-            raise ValueError("Fork-origin pull requests are not supported in this preview.")
 
         files_response = await client.get(
             f"{GITHUB_API}/repos/{owner}/{name}/pulls/{pr_number}/files",
