@@ -1,0 +1,19 @@
+import httpx
+from fastapi import APIRouter, HTTPException
+from app.schemas import RepositoryInspectRequest
+from app.services.github import inspect_repository
+
+router = APIRouter(prefix="/repositories", tags=["repositories"])
+
+@router.post("/inspect")
+async def inspect(request: RepositoryInspectRequest) -> dict:
+    try:
+        return await inspect_repository(str(request.url))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except httpx.HTTPStatusError as exc:
+        if exc.response.status_code == 403:
+            raise HTTPException(status_code=429, detail="GitHub API rate limit reached. Try again later.") from exc
+        raise HTTPException(status_code=502, detail="GitHub could not provide repository data.") from exc
+    except httpx.RequestError as exc:
+        raise HTTPException(status_code=502, detail="Could not connect to GitHub. Please retry.") from exc
