@@ -53,6 +53,16 @@ Set `VITE_API_URL` if the backend is hosted somewhere other than `http://127.0.0
 
 For AI assistance, add your Gemini API key to `backend/.env` as `GEMINI_API_KEY=...`. Create/manage keys in Google AI Studio. The key is used only by the backend and must never be added to frontend variables or committed to Git.
 
+## Deploy on Render (free-tier blueprint)
+
+1. Push this branch to GitHub and open the repository in Render.
+2. Choose **New + → Blueprint** and select this repository.
+3. Review the two services from `render.yaml` (FastAPI API + static frontend) and apply the blueprint.
+4. Add `GEMINI_API_KEY` to the API service environment if you want the AI assistant enabled. The key is optional; without it, repository inspection still works.
+5. If you change the frontend's public URL, update `CORS_ORIGINS` on the API service to the exact HTTPS origin and redeploy.
+
+Free web services may spin down when idle; the first request after inactivity can take longer. Render availability and free-tier limits are controlled by Render.
+
 ## Security and limitations
 
 - The current scanner only inspects public GitHub repositories and never writes to them.
