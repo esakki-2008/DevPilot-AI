@@ -51,3 +51,21 @@ def test_review_json_parser_rejects_malformed_response():
         assert "invalid response" in str(exc)
     else:
         raise AssertionError("Malformed model output should be rejected")
+
+
+def test_review_pr_requires_user_owned_provider_keys():
+    response = client.post(
+        "/api/assistant/review-pr",
+        json={"repository_url": "https://github.com/example/project", "pr_number": 7},
+    )
+    assert response.status_code == 401
+    assert "own Gemini" in response.json()["detail"]
+
+
+def test_assistant_requires_user_gemini_key():
+    response = client.post(
+        "/api/assistant/ask",
+        json={"question": "Explain this function"},
+    )
+    assert response.status_code == 503
+    assert "your own Gemini API key" in response.json()["detail"]
