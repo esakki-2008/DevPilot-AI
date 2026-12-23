@@ -71,7 +71,7 @@ export default function App() {
     if (!window.confirm('Publish a DevPilot AI COMMENT review with inline findings to this GitHub pull request? This will create a visible review on GitHub.')) return
     setPublishReviewError(''); setPublishedReview(null); setPublishReviewLoading(true)
     try {
-      const response = await fetch(API + '/assistant/publish-review', { method:'POST', headers:{'Content-Type':'application/json','X-GitHub-Token':githubToken,'X-Gemini-Api-Key':geminiApiKey}, body:JSON.stringify({repository_url:repoUrl.trim(), pr_number:Number(prNumber)}) })
+      const response = await apiFetch(API + '/assistant/publish-review', { method:'POST', headers:{'Content-Type':'application/json','X-GitHub-Token':githubToken,'X-Gemini-Api-Key':geminiApiKey}, body:JSON.stringify({repository_url:repoUrl.trim(), pr_number:Number(prNumber)}) })
       const data = await response.json()
       if (!response.ok) throw new Error(data.detail || 'Could not publish GitHub review.')
       setPublishedReview(data)
@@ -81,11 +81,11 @@ export default function App() {
 
   async function applyApprovedFix() {
     if (!prReview?.fix_diff || !prReview?.head_sha) return
-    if (!publishKey) { setApplyFixError('Enter your publish action key first.'); return }
+    if (!githubToken) { setApplyFixError('Connect your GitHub token in Settings first.'); return }
     if (!window.confirm('Create a new fix branch and follow-up pull request from this exact proposed one-file patch? No tests will be run and the new PR will require your review.')) return
     setApplyFixError(''); setAppliedFixPR(null); setApplyFixLoading(true)
     try {
-      const response = await fetch(API + '/assistant/apply-fix', { method:'POST', headers:{'Content-Type':'application/json','X-GitHub-Token':githubToken,'X-Gemini-Api-Key':geminiApiKey}, body:JSON.stringify({repository_url:repoUrl.trim(), pr_number:Number(prNumber), expected_head_sha:prReview.head_sha, fix_diff:prReview.fix_diff}) })
+      const response = await apiFetch(API + '/assistant/apply-fix', { method:'POST', headers:{'Content-Type':'application/json','X-GitHub-Token':githubToken,'X-Gemini-Api-Key':geminiApiKey}, body:JSON.stringify({repository_url:repoUrl.trim(), pr_number:Number(prNumber), expected_head_sha:prReview.head_sha, fix_diff:prReview.fix_diff}) })
       const data = await response.json()
       if (!response.ok) throw new Error(data.detail || 'Could not create the proposed fix pull request.')
       setAppliedFixPR(data)
@@ -215,7 +215,7 @@ export default function App() {
           <div className="assistant-title"><div className="assistant-icon"><ShieldCheck size={19}/></div><div><h2>AI Pull Request Reviewer + Auto-Fix</h2><p>Review a public GitHub PR across changed files and generate a proposed patch.</p></div><span className="step-tag">BETA</span></div>
           <form onSubmit={reviewPullRequest} className="assistant-form pr-review-form">
             <label>Pull request number<input type="number" min="1" step="1" value={prNumber} onChange={e=>setPrNumber(e.target.value)} placeholder="e.g. 12" required /></label>
-            <label>Your GitHub connection <span className="optional-label">ONLY REQUIRED TO POST COMMENTS</span><input type="password" value={publishKey} onChange={e=>setGithubToken(e.target.value)} placeholder="Use the GitHub token from Settings" autoComplete="off" /></label>
+            <label>Your GitHub connection <span className="optional-label">REQUIRED FOR GITHUB WRITES</span><input type="password" value={githubToken} onChange={e=>setGithubToken(e.target.value)} placeholder="Use the GitHub token from Settings" autoComplete="off" /></label>
             <button className="primary-btn" disabled={prReviewLoading}>{prReviewLoading?<><LoaderCircle className="spin" size={16}/> Reviewing PR</>:<>Review pull request <Sparkles size={15}/></>}</button>
             <button type="button" className="secondary-btn" onClick={publishReview} disabled={publishReviewLoading}>{publishReviewLoading?<><LoaderCircle className="spin" size={15}/> Publishing</>:<>Publish review comments to GitHub <ExternalLink size={14}/></>}</button>
           </form>
