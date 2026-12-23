@@ -123,7 +123,7 @@ export default function App() {
     if (!report || !selectedRepoFile) return
     setFileLoading(true); setChangeError('')
     try {
-      const response = await fetch(API + '/repositories/file', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({url:repoUrl.trim(), path:selectedRepoFile, ref:report.default_branch}) })
+      const response = await apiFetch(API + '/repositories/file', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({url:repoUrl.trim(), path:selectedRepoFile, ref:report.default_branch}) })
       const data = await response.json()
       if (!response.ok) throw new Error(data.detail || 'Could not load repository file.')
       setChangePath(data.path); setChangeCode(data.content); setChangeProposal('')
