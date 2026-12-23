@@ -99,3 +99,6 @@ Free web services may spin down when idle; the first request after inactivity ca
 ## License
 
 To be decided.
+
+## Whole-repository file discovery (incremental)
+Repository inspection now returns a bounded inventory of up to 500 supported source/configuration files, in addition to the existing 80-file heuristic scan. Users can select a discovered file and load its contents into the proposal workflow through `POST /api/repositories/file`. This endpoint is read-only, accepts only relative supported source paths, rejects traversal attempts, and limits proposal file content to 16 KB. Large/binary files and files beyond the listing cap are excluded; this is an incremental codebase-ingestion step, not yet a full AI audit.
