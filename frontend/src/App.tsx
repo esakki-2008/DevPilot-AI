@@ -134,7 +134,7 @@ export default function App() {
   async function askDevPilot(e: FormEvent) {
     e.preventDefault(); setAiError(''); setAiAnswer(''); setAiLoading(true)
     try {
-      const response = await fetch(API + '/assistant/ask', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({question, code:codeSnippet}) })
+      const response = await apiFetch(API + '/assistant/ask', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({question, code:codeSnippet}) })
       const data = await response.json()
       if (!response.ok) throw new Error(data.detail || 'AI request failed.')
       setAiAnswer(data.answer)
@@ -145,7 +145,7 @@ export default function App() {
   async function proposeChange(e: FormEvent) {
     e.preventDefault(); setChangeError(''); setChangeProposal(''); setChangeLoading(true)
     try {
-      const response = await fetch(API + '/assistant/propose-change', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({task:changeTask, file_path:changePath, code:changeCode}) })
+      const response = await apiFetch(API + '/assistant/propose-change', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({task:changeTask, file_path:changePath, code:changeCode}) })
       const data = await response.json()
       if (!response.ok) throw new Error(data.detail || 'Could not generate a change proposal.')
       setChangeProposal(data.proposal)
